@@ -4,6 +4,8 @@ CrewBeeFlow is a headless orchestration and governance engine for coding-agent D
 
 CrewBee Core remains the Agent Team asset definition layer. CrewBeeFlow is the execution control layer that turns those assets into FlowSpecs, node runs, typed artifacts, review gates, verification evidence, persisted state, and auditable events. OpenCode is the first worker host and executes agent sessions; it is not the flow control plane.
 
+Chinese version: [ARCHITECTURE.zh-CN.md](./ARCHITECTURE.zh-CN.md).
+
 ## Layers
 
 ```text
@@ -16,11 +18,25 @@ Data: PostgreSQL-oriented StateStore, artifact refs, run events
 Observability: structured logs, traces, diagnostics
 ```
 
+## Current implementation status
+
+The current codebase is an MVP scaffold with several executable contract slices:
+
+- `packages/flow-spec`: FlowSpec/NodeSpec/EdgeSpec types, DAG validation, ready-set calculation, upstream artifact reference checks.
+- `packages/contracts`: run events, artifacts, and WorkerBackend contracts.
+- `packages/artifact-store`: `ArtifactStore` contract plus `LocalArtifactStore` filesystem implementation and root-confined `LocalArtifactPath` layout.
+- `packages/state-store`: `StateStore` contract plus non-durable `InMemoryStateStore` for local/test execution.
+- `packages/runner-local`: LocalRunner skeleton that validates a FlowSpec and computes initial ready nodes.
+- `packages/backend-opencode`: OpenCode backend boundary stub; real HTTP API calls are not implemented yet.
+- `apps/cli`, `apps/api`, `apps/worker`: command/API/runner-host scaffolds, not production-complete entrypoints.
+
 OpenCode is the first worker host. CrewBeeFlow remains the flow state authority.
 
 ## State authority
 
 OpenCode session completion is only backend evidence. A CrewBeeFlow node reaches `completed` only after the runner has collected declared artifacts, validated required contracts, evaluated blocking gates, and written the terminal node state. Flow-level completion requires all required terminal nodes and outputs to satisfy their policies.
+
+Today this is the architectural contract. The current LocalRunner implementation only validates a flow and returns a created run handle; full node execution, artifact collection, gate execution, and reconciliation are later MVP milestones.
 
 ## MVP dependency model
 
@@ -29,3 +45,15 @@ OpenCode session completion is only backend evidence. A CrewBeeFlow node reaches
 ## Non-goals
 
 The MVP intentionally excludes GUI/Desktop coupling, a second production graph runtime, VM sandboxing, mature cloud multi-tenancy, marketplace features, and a full automatic merge engine. Future durable runners and additional worker backends must attach behind the existing runner/backend contracts.
+
+## Validation commands
+
+The repository currently uses lightweight checks:
+
+```bash
+npm run diagnostics
+npm test
+npm run build
+```
+
+`npm run build` is a repository build-check script, not a full TypeScript compiler invocation. A real `typecheck` command should be added when the TypeScript build chain is installed.

@@ -2,6 +2,8 @@
 
 CrewBee Flow is the headless orchestration and governance layer for CrewBee Agent Teams. The MVP is OpenCode-first: OpenCode runs agent sessions, while CrewBee Flow owns graph state, dependencies, artifacts, gates, and recovery semantics.
 
+中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
+
 ## Repository layout
 
 ```text
@@ -23,6 +25,7 @@ packages/
   testkit/          fake backends and fixtures
 docs/
   ARCHITECTURE.md   Public architecture summary
+  *.zh-CN.md        Chinese versions of important framework docs
   internal/         Internal project books; ignored by git
 ```
 
@@ -32,6 +35,7 @@ docs/
 - LocalRunner ships first for fast feedback.
 - TemporalRunner is a future durable implementation behind the same runner boundary.
 - CrewBeeFlow runs independently as Library + CLI + local API service and does not depend on CrewBeeStudio.
+- Current implemented slices include FlowSpec validation, a local filesystem artifact store, and an in-memory state store for local/test execution.
 
 ## Commands
 
