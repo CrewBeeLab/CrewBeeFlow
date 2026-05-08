@@ -14,6 +14,57 @@ test("example review-backed flow has expected DAG shape", () => {
   assert.equal(spec.nodes.find((node) => node.id === "review_gate").gate.kind, "reviewer_verdict");
 });
 
+test("FlowSpec framework treats edges as executable dependencies", async () => {
+  const { getNodeDependencyIds, getReadyNodeIds } = await import("../packages/flow-spec/src/index.ts");
+  const spec = JSON.parse(readFileSync(join(process.cwd(), "examples/flows/review-backed-coding-task.flow.json"), "utf8"));
+
+  assert.deepEqual(getNodeDependencyIds(spec, "review"), ["implement", "verify"]);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(["explore"]), new Set(["explore"])), ["implement"]);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(["explore", "implement"]), new Set(["explore", "implement"])), ["verify"]);
+});
+
+test("FlowSpec validation rejects missing artifact inputs and gate artifacts", async () => {
+  const { validateFlowSpec } = await import("../packages/flow-spec/src/index.ts");
+  const validSpec = JSON.parse(readFileSync(join(process.cwd(), "examples/flows/review-backed-coding-task.flow.json"), "utf8"));
+  assert.equal(validateFlowSpec(validSpec).ok, true);
+
+  const invalidInputSpec = structuredClone(validSpec);
+  invalidInputSpec.nodes.find((node) => node.id === "implement").inputs[0].artifactId = "missing_manifest";
+  assert.match(validateFlowSpec(invalidInputSpec).errors.join("\n"), /missing artifact: missing_manifest/);
+
+  const invalidGateSpec = structuredClone(validSpec);
+  invalidGateSpec.nodes.find((node) => node.id === "review_gate").gate.requiredArtifacts = ["missing_verdict"];
+  assert.match(validateFlowSpec(invalidGateSpec).errors.join("\n"), /requires missing artifact: missing_verdict/);
+
+  const downstreamInputSpec = structuredClone(validSpec);
+  downstreamInputSpec.nodes.find((node) => node.id === "implement").inputs[0].artifactId = "final_handoff";
+  assert.match(validateFlowSpec(downstreamInputSpec).errors.join("\n"), /missing artifact: final_handoff/);
+
+  const duplicateArtifactSpec = structuredClone(validSpec);
+  duplicateArtifactSpec.nodes.find((node) => node.id === "explore").outputs[0].id = "implementation_manifest";
+  assert.match(validateFlowSpec(duplicateArtifactSpec).errors.join("\n"), /produced by multiple nodes/);
+});
+
+test("ready set does not schedule failure-edge nodes from completed-only state", async () => {
+  const { getNodeDependencyIds, getReadyNodeIds, getSuccessPathDependencyIds } = await import("../packages/flow-spec/src/index.ts");
+  const spec = {
+    schemaVersion: "crewbee.flow.v1",
+    flowId: "failure-branch",
+    version: "v1",
+    title: "Failure branch",
+    nodes: [
+      { id: "build", kind: "verification", title: "Build", verification: { commands: [] } },
+      { id: "recover", kind: "noop", title: "Recover" }
+    ],
+    edges: [{ from: "build", to: "recover", when: "failure" }]
+  };
+
+  assert.deepEqual(getNodeDependencyIds(spec, "recover"), ["build"]);
+  assert.deepEqual(getSuccessPathDependencyIds(spec, "recover"), []);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(), new Set()), ["build"]);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(["build"]), new Set(["build"])), []);
+});
+
 test("internal docs directory is ignored", () => {
   const gitignore = readFileSync(join(process.cwd(), ".gitignore"), "utf8");
   assert.match(gitignore, /docs\/internal\//);

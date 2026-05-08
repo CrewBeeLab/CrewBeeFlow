@@ -10,4 +10,4 @@ export type * from "./run-status.ts";
 export type * from "./flow-spec.ts";
 export type { FlowSpecValidationResult } from "./validation.ts";
 export { validateDag, validateFlowSpec } from "./validation.ts";
-export { getReadyNodeIds, isNodeReady } from "./ready-set.ts";
+export { getNodeDependencyIds, getReadyNodeIds, getSuccessPathDependencyIds, isNodeReady } from "./ready-set.ts";

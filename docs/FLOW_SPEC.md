@@ -9,3 +9,19 @@ Core concepts:
 - `EdgeSpec`: dependency edge with success/failure/always semantics.
 - `ArtifactContract`: typed node output contract.
 - `GateNodeSpec`: human approval, reviewer verdict, artifact validation, verification result, policy check.
+
+## Runtime-neutral contract
+
+`FlowSpec` is backend-neutral and runner-neutral. Agent nodes may select the MVP backend (`opencode`), but graph semantics, artifact contracts, gate policies, verification nodes, and run events are CrewBeeFlow-owned contracts.
+
+## Dependency rules
+
+Nodes may declare dependencies with `dependsOn`, `edges`, or both. The framework normalizes both forms for DAG validation; the MVP completed-only ready set activates success/always incoming edges and intentionally does not schedule failure-edge targets until runner state projection can observe failed upstream nodes. Cycles and references to missing nodes are invalid.
+
+## Artifact rules
+
+Downstream nodes should consume typed artifacts instead of chat transcripts. Validation rejects an input artifact when no upstream node declares a matching output, rejects ambiguous duplicate output artifact IDs, and rejects a gate when its `requiredArtifacts` are not declared by upstream outputs. Required artifact presence and JSON-schema validation are enforced later by the artifact pipeline during node completion.
+
+## MVP example
+
+`examples/flows/review-backed-coding-task.flow.json` is the canonical MVP flow: `explore → implement → verify → review → review_gate → finalize`, with implementation diff, verification report, reviewer verdict, and final handoff artifacts.
