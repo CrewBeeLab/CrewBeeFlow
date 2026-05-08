@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "crewbee.flow.v1",
+  "flowId": "review-backed-coding-task",
+  "version": "v1",
+  "title": "Review-backed coding task",
+  "defaults": {
+    "backend": "opencode",
+    "sandboxProfile": "git-worktree",
+    "maxParallel": 1,
+    "timeoutSec": 1800,
+    "retry": {
+      "maxAttempts": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "explore",
+      "kind": "agent",
+      "title": "Explore codebase",
+      "agent": {
+        "backend": "opencode",
+        "agentId": "codebase-explorer",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": {
+          "type": "inline",
+          "text": "Explore the codebase for the requested task. Return relevant files, entry points, existing patterns, risks, and verification paths as an exploration manifest."
+        }
+      },
+      "outputs": [
+        {
+          "id": "exploration_manifest",
+          "title": "Exploration manifest",
+          "mediaType": "application/json",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "implement",
+      "kind": "agent",
+      "title": "Implement change",
+      "dependsOn": ["explore"],
+      "inputs": [
+        {
+          "artifactId": "exploration_manifest",
+          "required": true
+        }
+      ],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "write_allowed",
+        "collectDiff": true,
+        "requireArtifactManifest": true,
+        "prompt": {
+          "type": "inline",
+          "text": "Implement the requested change using the exploration manifest. Produce implementation manifest, diff, verification evidence, risks, and assumptions."
+        }
+      },
+      "outputs": [
+        {
+          "id": "implementation_manifest",
+          "title": "Implementation manifest",
+          "mediaType": "application/json",
+          "required": true
+        },
+        {
+          "id": "implementation_diff",
+          "title": "Implementation diff",
+          "mediaType": "text/x-diff",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "kind": "verification",
+      "title": "Run verification",
+      "dependsOn": ["implement"],
+      "verification": {
+        "commands": [
+          {
+            "id": "typecheck",
+            "command": "pnpm typecheck",
+            "timeoutSec": 600,
+            "expectedExitCode": 0,
+            "captureStdout": true,
+            "captureStderr": true
+          },
+          {
+            "id": "test",
+            "command": "pnpm test",
+            "timeoutSec": 900,
+            "expectedExitCode": 0,
+            "captureStdout": true,
+            "captureStderr": true
+          }
+        ],
+        "outputArtifactId": "verification_report",
+        "failNodeOnFailure": false
+      },
+      "outputs": [
+        {
+          "id": "verification_report",
+          "title": "Verification report",
+          "mediaType": "application/vnd.crewbee.test-report+json",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "kind": "agent",
+      "title": "Independent review",
+      "dependsOn": ["implement", "verify"],
+      "inputs": [
+        {
+          "artifactId": "implementation_manifest",
+          "required": true
+        },
+        {
+          "artifactId": "implementation_diff",
+          "required": true
+        },
+        {
+          "artifactId": "verification_report",
+          "required": true
+        }
+      ],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "reviewer",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": {
+          "type": "inline",
+          "text": "Review the implementation as Completion. Return OKAY, REJECT, or INSUFFICIENT_MATERIALS. If REJECT, list at most 3 blocking issues."
+        }
+      },
+      "outputs": [
+        {
+          "id": "review_verdict",
+          "title": "Review verdict",
+          "mediaType": "application/vnd.crewbee.review-verdict+json",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "review_gate",
+      "kind": "gate",
+      "title": "Review verdict gate",
+      "dependsOn": ["review"],
+      "gate": {
+        "kind": "reviewer_verdict",
+        "requiredArtifacts": ["review_verdict"],
+        "requiredReviewerVerdict": "OKAY",
+        "blockOnFailure": true
+      }
+    },
+    {
+      "id": "finalize",
+      "kind": "agent",
+      "title": "Final handoff",
+      "dependsOn": ["review_gate"],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": {
+          "type": "inline",
+          "text": "Produce final handoff with summary, changed files, verification, review result, risks, assumptions, and next steps."
+        }
+      },
+      "outputs": [
+        {
+          "id": "final_handoff",
+          "title": "Final handoff",
+          "mediaType": "text/markdown",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "explore", "to": "implement", "when": "success" },
+    { "from": "implement", "to": "verify", "when": "success" },
+    { "from": "implement", "to": "review", "when": "success" },
+    { "from": "verify", "to": "review", "when": "success" },
+    { "from": "review", "to": "review_gate", "when": "success" },
+    { "from": "review_gate", "to": "finalize", "when": "success" }
+  ]
+}

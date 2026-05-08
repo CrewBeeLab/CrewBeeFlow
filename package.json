@@ -1,0 +1,19 @@
+{
+  "name": "crewbee-flow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode-first orchestration and governance layer for CrewBee Agent Teams.",
+  "scripts": {
+    "diagnostics": "node scripts/diagnostics.mjs",
+    "build": "node scripts/build-check.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}
