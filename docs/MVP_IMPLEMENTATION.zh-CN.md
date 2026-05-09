@@ -13,6 +13,7 @@ CrewBeeFlow MVP 要证明 CrewBee Agent Team 资产可以作为可验证、可�
 - 已有 `FlowSpec`、`NodeSpec`、`EdgeSpec`、`ArtifactContract`、`GateNodeSpec` 与 run status 类型。
 - `validateFlowSpec` 校验 node references、dependency cycles、required node payload sections 与 upstream artifact references。
 - `getReadyNodeIds` 实现当前 completed-only success-path ready set。
+- `examples/flows/review-backed-coding-flow.v0.3.json` 表达项目书 flagship flow 形态：plan、parallel discovery/research/advisor wave、join、implement、verify、review gate、failure fix branch 与 finalize branch。
 
 ### Artifact store
 
@@ -31,11 +32,18 @@ CrewBeeFlow MVP 要证明 CrewBee Agent Team 资产可以作为可验证、可�
 - `LocalRunner` 当前校验 FlowSpec 和初始 ready node，然后返回 created run handle。
 - `OpenCodeWorkerBackend` 目前是 typed boundary/stub，不是真实 HTTP client。
 - `FakeWorkerBackend` 可用于 testkit。
+- `WorkerCapability` 已进入根 backend contract，并由 fake 与 OpenCode stub 实现。
+
+### Studio integration boundary
+
+- `FlowBridge` 已定义为 Studio/client 可消费契约：list flows、start/list/get runs、subscribe events、cancel/retry nodes、decide gates、open/list artifacts。
+- Studio 是控制与展示入口；Flow 仍是状态权威。
 
 ## MVP 缺口
 
 - 尚未安装完整 TypeScript compiler/typecheck script。
 - LocalRunner 尚未创建持久 FlowRun/NodeRun，也不执行 nodes。
+- FlowBridge 目前只是 contract，尚未接入 HTTP API 或 SDK 实现。
 - 尚未从 backend messages/diff 收集 artifacts。
 - GateExecutor 与 VerificationNodeExecutor 尚未实现。
 - Git worktree sandbox 当前只构造 refs，不执行 `git worktree` 命令。

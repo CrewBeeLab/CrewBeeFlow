@@ -45,3 +45,5 @@ Current validation does not yet execute JSON Schema validation for artifact payl
 ## MVP example
 
 `examples/flows/review-backed-coding-task.flow.json` is the canonical MVP flow: `explore → implement → verify → review → review_gate → finalize`, with implementation diff, verification report, reviewer verdict, and final handoff artifacts.
+
+`examples/flows/review-backed-coding-flow.v0.3.json` is the project-book v0.3 flagship fixture. It adds an explicit `plan` node, a three-node parallel discovery wave (`discover_codebase`, `research_external`, `advisor_check`), `join_findings`, implementation, verification, review verdict gate, failure-edge fix branch, and finalize branch. It is currently a validated fixture, not a fully executable LocalRunner scenario.

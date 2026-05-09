@@ -55,3 +55,5 @@ explore → implement → verify → review → review_gate → finalize
 ```
 
 它包含 implementation diff、verification report、reviewer verdict 和 final handoff artifacts。
+
+`examples/flows/review-backed-coding-flow.v0.3.json` 是项目书 v0.3 flagship fixture。它增加了显式 `plan` 节点、三节点 parallel discovery wave（`discover_codebase`、`research_external`、`advisor_check`）、`join_findings`、implementation、verification、review verdict gate、failure-edge fix branch 与 finalize branch。当前它是已验证 fixture，还不是完整可执行 LocalRunner 场景。

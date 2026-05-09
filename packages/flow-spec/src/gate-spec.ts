@@ -10,6 +10,8 @@ export interface GateNodeSpec {
   approvers?: Array<{ type: "user" | "role" | "external"; id: string }>;
   requiredReviewerVerdict?: "OKAY" | "NO_BLOCKERS" | "PASS";
   blockOnFailure?: boolean;
+  onReject?: string;
+  onInsufficient?: string;
   timeoutSec?: number;
   autoDecision?: { enabled: boolean; condition: JsonLogicExpression };
 }

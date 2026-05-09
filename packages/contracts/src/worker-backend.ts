@@ -2,6 +2,7 @@ import type { ModelSelection } from "../../flow-spec/src/index.ts";
 
 export interface WorkerBackend {
   name(): string;
+  capabilities(): Promise<WorkerCapability>;
   createSession(input: CreateWorkerSessionInput): Promise<WorkerSessionRef>;
   prompt(input: WorkerPromptInput): Promise<WorkerPromptResult>;
   promptAsync(input: WorkerPromptInput): Promise<void>;
@@ -12,6 +13,20 @@ export interface WorkerBackend {
   cancel(input: CancelWorkerSessionInput): Promise<void>;
   dispose(input: DisposeWorkerSessionInput): Promise<void>;
   health(): Promise<WorkerBackendHealth>;
+}
+
+export interface WorkerCapability {
+  backend: string;
+  supportsStreaming: boolean;
+  supportsAsyncPrompt: boolean;
+  supportsPermissions: boolean;
+  supportsStructuredOutput: boolean;
+  supportsFileDiff: boolean;
+  supportsToolEvents: boolean;
+  supportsSubagents: boolean;
+  supportsWorktreeCwd: boolean;
+  supportsCancel: boolean;
+  supportsResume: boolean;
 }
 
 export interface CreateWorkerSessionInput {

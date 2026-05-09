@@ -1,6 +1,6 @@
-# CrewBee Flow
+# CrewBeeFlow
 
-CrewBee Flow 是 CrewBee Agent Teams 的 headless orchestration and governance layer。MVP 以 OpenCode 为首个 worker host：OpenCode 负责 agent session 执行，CrewBee Flow 负责图状态、依赖、artifacts、gates 与恢复语义。
+CrewBeeFlow 是 CrewBeeLab 的独立 headless Agent DAG Workflow Engine。它 OpenCode-first，但不是 OpenCode-only：worker harness 负责 agent session 执行，CrewBeeFlow 负责 graph state、parallel waves、typed artifacts、mandatory gates、run events 与恢复语义。
 
 ## 仓库结构
 
@@ -10,9 +10,12 @@ apps/
   api/       headless HTTP API 与 run event bridge 脚手架
   worker/    local runner host 脚手架
 packages/
+  graph-ir/         MVP v0.2 Graph IR 兼容入口，复用 flow-spec 实现
   flow-spec/        FlowSpec、NodeSpec、DAG validation、ready set
-  contracts/        run events、artifacts、WorkerBackend contracts
+  contracts/        run events、artifacts、WorkerBackend、WorkerCapability、FlowBridge contracts
   runner-local/     MVP LocalRunner 状态机骨架
+  worker-mock/      MockWorkerBackend MVP 包入口
+  gate-engine/      GateDecision 评估 helpers
   backend-opencode/ OpenCode WorkerBackend 适配边界
   artifact-store/   ArtifactStore contract 与 LocalArtifactStore
   sandbox/          git worktree sandbox 边界
@@ -28,11 +31,13 @@ docs/
 
 ## 当前 MVP 状态
 
-- 已有 FlowSpec / WorkerBackend / Artifact / RunEvent 等核心契约。
+- 已有 FlowSpec / Graph IR / WorkerBackend / Artifact / RunEvent / GateDecision 等核心契约。
+- 已补齐 WorkerCapability 与 FlowBridge 根契约，支持后续 Worker Layer 与 Studio Flow Preview。
 - 已实现 FlowSpec validation、ready-set 计算、上游 artifact 引用校验。
+- 已新增 v0.3 flagship flow fixture，表达 plan → parallel discovery wave → join → implement → verify → review gate → fix/finalize 的目标形态。
 - 已实现 `LocalArtifactStore`，用于本地文件 artifact 存储。
 - 已实现 `InMemoryStateStore`，用于本地/测试状态存储。
-- LocalRunner、OpenCode backend、CLI/API/SDK 仍处于骨架阶段。
+- LocalRunner 已能持久化 created run、node records 与初始 ready events；完整 node execution、OpenCode backend、CLI/API/SDK 仍处于骨架阶段。
 
 ## 常用检查
 

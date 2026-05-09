@@ -1,8 +1,24 @@
-import type { BackendDiff, BackendEvent, BackendMessage, CreateWorkerSessionInput, ListMessagesInput, RespondPermissionInput, WorkerBackend, WorkerBackendHealth, WorkerPromptInput, WorkerPromptResult, WorkerSessionRef, WorkerSubscribeInput } from "../../contracts/src/index.ts";
+import type { BackendDiff, BackendEvent, BackendMessage, CreateWorkerSessionInput, ListMessagesInput, RespondPermissionInput, WorkerBackend, WorkerBackendHealth, WorkerCapability, WorkerPromptInput, WorkerPromptResult, WorkerSessionRef, WorkerSubscribeInput } from "../../contracts/src/index.ts";
 
 export class FakeWorkerBackend implements WorkerBackend {
   name(): string {
     return "fake";
+  }
+
+  async capabilities(): Promise<WorkerCapability> {
+    return {
+      backend: this.name(),
+      supportsStreaming: true,
+      supportsAsyncPrompt: true,
+      supportsPermissions: true,
+      supportsStructuredOutput: true,
+      supportsFileDiff: true,
+      supportsToolEvents: true,
+      supportsSubagents: false,
+      supportsWorktreeCwd: true,
+      supportsCancel: true,
+      supportsResume: false
+    };
   }
 
   async createSession(input: CreateWorkerSessionInput): Promise<WorkerSessionRef> {

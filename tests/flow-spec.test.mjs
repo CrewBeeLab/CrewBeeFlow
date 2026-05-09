@@ -65,6 +65,33 @@ test("ready set does not schedule failure-edge nodes from completed-only state",
   assert.deepEqual(getReadyNodeIds(spec, new Set(["build"]), new Set(["build"])), []);
 });
 
+test("project-book v0.3 flagship flow validates and exposes parallel discovery wave", async () => {
+  const { getReadyNodeIds, validateFlowSpec } = await import("../packages/flow-spec/src/index.ts");
+  const spec = JSON.parse(readFileSync(join(process.cwd(), "examples/flows/review-backed-coding-flow.v0.3.json"), "utf8"));
+
+  assert.equal(validateFlowSpec(spec).ok, true);
+  assert.equal(spec.defaults.maxParallel, 3);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(), new Set()), ["plan"]);
+  assert.deepEqual(getReadyNodeIds(spec, new Set(["plan"]), new Set(["plan"])), ["discover_codebase", "research_external", "advisor_check"]);
+  assert.deepEqual(spec.nodes.find((node) => node.id === "join_findings").dependsOn, ["discover_codebase", "research_external", "advisor_check"]);
+  assert.equal(spec.edges.find((edge) => edge.from === "review_gate" && edge.to === "implement_fix").when, "failure");
+});
+
+test("WorkerBackend contracts expose backend capabilities", async () => {
+  const { FakeWorkerBackend } = await import("../packages/testkit/src/index.ts");
+  const { OpenCodeWorkerBackend } = await import("../packages/backend-opencode/src/index.ts");
+
+  const fakeCapabilities = await new FakeWorkerBackend().capabilities();
+  assert.equal(fakeCapabilities.backend, "fake");
+  assert.equal(fakeCapabilities.supportsAsyncPrompt, true);
+  assert.equal(fakeCapabilities.supportsSubagents, false);
+
+  const openCodeCapabilities = await new OpenCodeWorkerBackend({ baseUrl: "http://127.0.0.1:4096" }).capabilities();
+  assert.equal(openCodeCapabilities.backend, "opencode");
+  assert.equal(openCodeCapabilities.supportsPermissions, true);
+  assert.equal(openCodeCapabilities.supportsFileDiff, true);
+});
+
 test("internal docs directory is ignored", () => {
   const gitignore = readFileSync(join(process.cwd(), ".gitignore"), "utf8");
   assert.match(gitignore, /docs\/internal\//);
@@ -92,7 +119,10 @@ test("repository scaffold matches CrewBeeFlow MVP engineering plan", () => {
     "apps/worker/src/index.ts",
     "packages/flow-spec/src/index.ts",
     "packages/contracts/src/index.ts",
+    "packages/graph-ir/src/index.ts",
     "packages/runner-local/src/index.ts",
+    "packages/worker-mock/src/index.ts",
+    "packages/gate-engine/src/index.ts",
     "packages/backend-opencode/src/index.ts",
     "packages/artifact-store/src/index.ts",
     "packages/sandbox/src/index.ts",
@@ -106,7 +136,22 @@ test("repository scaffold matches CrewBeeFlow MVP engineering plan", () => {
   }
 
   assert.equal(existsSync(join(process.cwd(), "apps/studio/src/index.ts")), false);
-  assert.equal(existsSync(join(process.cwd(), "packages/graph-ir/src/index.ts")), false);
+});
+
+test("MVP v0.2 compatibility package boundaries re-export existing framework", async () => {
+  const graphIr = await import("../packages/graph-ir/src/index.ts");
+  const workerMock = await import("../packages/worker-mock/src/index.ts");
+  const gateEngine = await import("../packages/gate-engine/src/index.ts");
+  const spec = JSON.parse(readFileSync(join(process.cwd(), "examples/flows/review-backed-coding-flow.v0.3.json"), "utf8"));
+
+  assert.equal(graphIr.validateFlowSpec(spec).ok, true);
+  assert.equal(new workerMock.MockWorkerBackend().name(), "fake");
+  assert.deepEqual(gateEngine.evaluateReviewGate({ gate: spec.nodes.find((node) => node.id === "review_gate").gate, reviewVerdict: null, evidenceRefs: [] }), {
+    verdict: "INSUFFICIENT_MATERIALS",
+    summary: "Missing ReviewVerdictArtifact",
+    missingEvidence: ["review_verdict_artifact"],
+    nextNodeId: "verify"
+  });
 });
 
 test("run event sources are headless CrewBeeFlow clients and subsystems", () => {
@@ -115,7 +160,9 @@ test("run event sources are headless CrewBeeFlow clients and subsystems", () => 
   assert.match(runEvents, /"api"/);
   assert.match(runEvents, /"local-runner"/);
   assert.match(runEvents, /"sandbox"/);
-  assert.doesNotMatch(runEvents, /"studio"/);
+  assert.match(runEvents, /"studio"/);
+  assert.match(runEvents, /"parallel_wave\.started"/);
+  assert.match(runEvents, /"gate\.insufficient_materials"/);
 });
 
 test("document set matches CrewBeeFlow MVP engineering plan", () => {

@@ -20,9 +20,12 @@ const required = [
   "docs/TEST_PLAN.md",
   "docs/ROADMAP.md",
   "packages/contracts/src/index.ts",
+  "packages/graph-ir/src/index.ts",
   "packages/flow-spec/src/index.ts",
   "packages/runner-local/src/index.ts",
   "packages/backend-opencode/src/index.ts",
+  "packages/worker-mock/src/index.ts",
+  "packages/gate-engine/src/index.ts",
   "packages/state-store/src/index.ts",
   "packages/policy/src/index.ts",
   "packages/sdk/src/index.ts",
@@ -38,7 +41,6 @@ const forbidden = [
   "apps/flow-api/src/index.ts",
   "apps/studio/src/index.ts",
   "workers/local-runner/src/index.ts",
-  "packages/graph-ir/src/index.ts",
   "packages/sandbox-manager/src/index.ts"
 ];
 

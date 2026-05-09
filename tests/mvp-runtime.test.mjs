@@ -90,3 +90,25 @@ test("InMemoryStateStore supports MVP run events, artifacts, worker sessions, an
   await stateStore.putGateDecision({ runId: run.id, nodeId: "review_gate", decision: "approved", decidedBy: "user" });
   assert.equal((await stateStore.getGateDecision({ runId: run.id, nodeId: "review_gate" }))?.decision, "approved");
 });
+
+test("LocalRunner persists created run, node records, and initial ready events", async () => {
+  const { InMemoryStateStore } = await import("../packages/state-store/src/index.ts");
+  const { LocalRunner } = await import("../packages/runner-local/src/index.ts");
+  const stateStore = new InMemoryStateStore();
+  const runner = new LocalRunner({ stateStore });
+  const flowSpec = {
+    schemaVersion: "crewbee.flow.v1",
+    flowId: "runner-smoke",
+    version: "v1",
+    title: "Runner smoke",
+    nodes: [
+      { id: "plan", kind: "noop", title: "Plan" },
+      { id: "finalize", kind: "noop", title: "Finalize", dependsOn: ["plan"] }
+    ],
+    edges: [{ from: "plan", to: "finalize", when: "success" }]
+  };
+
+  const handle = await runner.startFlow({ flowSpec, projectDir: "/repo" });
+  assert.equal(handle.status, "running");
+  assert.deepEqual((await stateStore.listEvents({ runId: handle.runId })).map((event) => event.type), ["flow.created", "flow.started", "node.ready"]);
+});

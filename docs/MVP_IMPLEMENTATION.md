@@ -11,8 +11,10 @@ CrewBeeFlow MVP should prove that CrewBee Agent Team assets can run as a verifia
 ### FlowSpec contracts
 
 - `FlowSpec`, `NodeSpec`, `EdgeSpec`, `ArtifactContract`, `GateNodeSpec`, and run status types exist.
+- `packages/graph-ir` now exists as the MVP v0.2 Graph IR public entrypoint while reusing the existing `flow-spec` implementation to avoid a disruptive rename.
 - `validateFlowSpec` validates node references, dependency cycles, required node payload sections, and upstream artifact references.
 - `getReadyNodeIds` implements the current completed-only success-path ready set.
+- `examples/flows/review-backed-coding-flow.v0.3.json` captures the project-book flagship shape: plan, parallel discovery/research/advisor wave, join, implement, verify, review gate, failure fix branch, insufficient-materials branch, and finalize branch.
 
 ### Artifact store
 
@@ -28,14 +30,27 @@ CrewBeeFlow MVP should prove that CrewBee Agent Team assets can run as a verifia
 
 ### Runner and backend boundaries
 
-- `LocalRunner` validates FlowSpec and initial readiness, then returns a created run handle.
+- `LocalRunner` validates FlowSpec and initial readiness. When supplied with a `StateStore`, it now creates a FlowRun, creates NodeRun records, emits `flow.created`/`flow.started`/`node.ready`, and returns a running handle.
+- `packages/worker-mock` now exposes `MockWorkerBackend` as the MVP package entrypoint over the existing testkit fake backend.
 - `OpenCodeWorkerBackend` is currently a typed boundary/stub, not a real HTTP client.
 - `FakeWorkerBackend` exists for testkit usage.
+- `WorkerCapability` is part of the root backend contract and is implemented by both fake and OpenCode stubs.
+
+### Gates
+
+- `GateDecision` and `ReviewVerdictArtifact` are root contracts in `packages/contracts`.
+- `packages/gate-engine` now contains the first deterministic review-gate evaluator: missing verdict becomes `INSUFFICIENT_MATERIALS`, `OKAY` becomes `PASS`, and `REJECT` returns blocking issues plus the configured fix-loop node.
+
+### Studio integration boundary
+
+- `FlowBridge` is defined as a typed contract for Studio/clients: list flows, start/list/get runs, subscribe events, cancel/retry nodes, decide gates, and open/list artifacts.
+- Studio remains a consumer/controller; Flow remains the state authority.
 
 ## MVP gaps
 
 - Full TypeScript compiler/typecheck script is not installed.
-- LocalRunner does not yet create persisted FlowRun/NodeRun records or execute nodes.
+- LocalRunner does not yet execute nodes, collect artifacts, or mark terminal run status after execution.
+- FlowBridge is a contract only; no HTTP API or SDK implementation is wired to it yet.
 - Artifact collection from backend messages/diff is not implemented.
 - GateExecutor and VerificationNodeExecutor are not implemented.
 - Git worktree sandbox currently builds refs only; it does not run `git worktree` commands.
@@ -46,8 +61,8 @@ CrewBeeFlow MVP should prove that CrewBee Agent Team assets can run as a verifia
 ## Execution order
 
 1. Add real TypeScript build/typecheck script.
-2. Connect LocalRunner to `StateStore` and persist created/running/completed/failed state transitions.
-3. Execute one agent node with `FakeWorkerBackend` and collect a declared artifact.
+2. Execute one agent node with `MockWorkerBackend` and collect a declared artifact.
+3. Add maxParallel wave execution over persisted NodeRun records.
 4. Add verification command execution and test-report artifact generation.
 5. Add reviewer verdict and human approval gates.
 6. Replace fake backend test path with OpenCode HTTP backend contract tests.

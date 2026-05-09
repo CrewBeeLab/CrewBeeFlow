@@ -9,6 +9,7 @@ import type {
   ListMessagesInput,
   RespondPermissionInput,
   WorkerBackend,
+  WorkerCapability,
   WorkerBackendHealth,
   WorkerPromptInput,
   WorkerPromptResult,
@@ -30,6 +31,22 @@ export class OpenCodeWorkerBackend implements WorkerBackend {
 
   name(): string {
     return "opencode";
+  }
+
+  async capabilities(): Promise<WorkerCapability> {
+    return {
+      backend: this.name(),
+      supportsStreaming: true,
+      supportsAsyncPrompt: true,
+      supportsPermissions: true,
+      supportsStructuredOutput: true,
+      supportsFileDiff: true,
+      supportsToolEvents: true,
+      supportsSubagents: true,
+      supportsWorktreeCwd: true,
+      supportsCancel: true,
+      supportsResume: false
+    };
   }
 
   async createSession(input: CreateWorkerSessionInput): Promise<WorkerSessionRef> {

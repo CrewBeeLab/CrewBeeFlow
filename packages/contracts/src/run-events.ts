@@ -7,9 +7,15 @@ export type RunEventType =
   | "flow.failed"
   | "flow.cancelled"
   | "flow.reconciling"
+  | "parallel_wave.started"
+  | "parallel_wave.completed"
+  | "join.started"
+  | "join.completed"
   | "node.ready"
   | "node.started"
+  | "node.progress"
   | "node.running"
+  | "node.blocked"
   | "node.waiting_permission"
   | "node.waiting_gate"
   | "node.completed"
@@ -25,11 +31,17 @@ export type RunEventType =
   | "backend.session.completed"
   | "artifact.created"
   | "artifact.validated"
+  | "artifact.missing"
   | "artifact.rejected"
   | "gate.opened"
+  | "gate.started"
   | "gate.approved"
+  | "gate.passed"
   | "gate.rejected"
+  | "gate.insufficient_materials"
   | "gate.timed_out"
+  | "human_gate.waiting"
+  | "human_gate.decided"
   | "verification.started"
   | "verification.completed"
   | "verification.failed"
@@ -44,7 +56,9 @@ export type EventSource =
   | "artifact-store"
   | "policy-engine"
   | "sandbox"
-  | "verification";
+  | "verification"
+  | "studio"
+  | "flow";
 
 export interface RunEventEnvelope<TPayload = unknown> {
   id: string;
@@ -54,6 +68,7 @@ export interface RunEventEnvelope<TPayload = unknown> {
   type: RunEventType;
   source: EventSource;
   payload: TPayload;
+  sequence?: number;
   traceId?: string;
   spanId?: string;
   createdAt: string;

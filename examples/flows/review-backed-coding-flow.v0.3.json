@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "crewbee.flow.v1",
+  "flowId": "review-backed-coding-flow",
+  "version": "v0.3",
+  "title": "Review-backed coding flow with parallel discovery wave",
+  "description": "Project-book v0.3 flagship flow shape: plan, parallel discovery/research/advisor, join, implement, verify, review gate, fix loop branch placeholder, finalize.",
+  "defaults": {
+    "backend": "opencode",
+    "sandboxProfile": "git-worktree",
+    "maxParallel": 3,
+    "timeoutSec": 1800,
+    "retry": {
+      "maxAttempts": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "plan",
+      "kind": "agent",
+      "title": "Plan task",
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": {
+          "type": "inline",
+          "text": "Create a plan artifact with objective, scope, assumptions, non-goals, relevant areas, expected changes, verification plan, and risk hints."
+        }
+      },
+      "outputs": [{ "id": "plan_artifact", "title": "Plan artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "discover_codebase",
+      "kind": "agent",
+      "title": "Discover codebase",
+      "dependsOn": ["plan"],
+      "inputs": [{ "artifactId": "plan_artifact", "required": true }],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "codebase-explorer",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Produce a discovery artifact with relevant files, call chains, existing patterns, tests, risks, and recommended path." }
+      },
+      "outputs": [{ "id": "discovery_artifact", "title": "Discovery artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "research_external",
+      "kind": "agent",
+      "title": "Research external context",
+      "dependsOn": ["plan"],
+      "inputs": [{ "artifactId": "plan_artifact", "required": true }],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "web-researcher",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Produce a research artifact only for external library/API behavior relevant to the plan." }
+      },
+      "outputs": [{ "id": "research_artifact", "title": "Research artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "advisor_check",
+      "kind": "agent",
+      "title": "Advisor check",
+      "dependsOn": ["plan"],
+      "inputs": [{ "artifactId": "plan_artifact", "required": true }],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "principal-advisor",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Produce an advisor artifact with recommendation, rationale, risk level, effort estimate, and upgrade triggers." }
+      },
+      "outputs": [{ "id": "advisor_artifact", "title": "Advisor artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "join_findings",
+      "kind": "join",
+      "title": "Join findings",
+      "dependsOn": ["discover_codebase", "research_external", "advisor_check"],
+      "inputs": [
+        { "artifactId": "discovery_artifact", "required": true },
+        { "artifactId": "research_artifact", "required": true },
+        { "artifactId": "advisor_artifact", "required": true }
+      ],
+      "join": { "strategy": "all_completed" },
+      "outputs": [{ "id": "joined_findings_artifact", "title": "Joined findings artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "implement",
+      "kind": "agent",
+      "title": "Implement change",
+      "dependsOn": ["join_findings"],
+      "inputs": [{ "artifactId": "joined_findings_artifact", "required": true }],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "write_allowed",
+        "collectDiff": true,
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Implement the change and produce a patch artifact." }
+      },
+      "outputs": [{ "id": "patch_artifact", "title": "Patch artifact", "mediaType": "application/json", "required": true }]
+    },
+    {
+      "id": "verify",
+      "kind": "verification",
+      "title": "Verify change",
+      "dependsOn": ["implement"],
+      "inputs": [{ "artifactId": "patch_artifact", "required": true }],
+      "verification": {
+        "commands": [
+          { "id": "diagnostics", "command": "npm run diagnostics", "timeoutSec": 300, "expectedExitCode": 0, "captureStdout": true, "captureStderr": true },
+          { "id": "test", "command": "npm test", "timeoutSec": 900, "expectedExitCode": 0, "captureStdout": true, "captureStderr": true },
+          { "id": "build", "command": "npm run build", "timeoutSec": 600, "expectedExitCode": 0, "captureStdout": true, "captureStderr": true }
+        ],
+        "outputArtifactId": "verification_artifact",
+        "failNodeOnFailure": false
+      },
+      "outputs": [{ "id": "verification_artifact", "title": "Verification artifact", "mediaType": "application/vnd.crewbee.test-report+json", "required": true }]
+    },
+    {
+      "id": "review",
+      "kind": "agent",
+      "title": "Independent review",
+      "dependsOn": ["implement", "verify"],
+      "inputs": [
+        { "artifactId": "patch_artifact", "required": true },
+        { "artifactId": "verification_artifact", "required": true }
+      ],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "reviewer",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Review the patch and verification evidence. Produce OKAY, REJECT, or INSUFFICIENT_MATERIALS review verdict artifact." }
+      },
+      "outputs": [{ "id": "review_verdict_artifact", "title": "Review verdict artifact", "mediaType": "application/vnd.crewbee.review-verdict+json", "required": true }]
+    },
+    {
+      "id": "review_gate",
+      "kind": "gate",
+      "title": "Review verdict gate",
+      "dependsOn": ["review"],
+      "inputs": [{ "artifactId": "review_verdict_artifact", "required": true }],
+      "gate": {
+        "kind": "reviewer_verdict",
+        "requiredArtifacts": ["patch_artifact", "verification_artifact", "review_verdict_artifact"],
+        "requiredReviewerVerdict": "OKAY",
+        "blockOnFailure": true,
+        "onReject": "implement_fix",
+        "onInsufficient": "verify"
+      }
+    },
+    {
+      "id": "implement_fix",
+      "kind": "agent",
+      "title": "Implement fix after rejected review",
+      "dependsOn": ["review_gate"],
+      "inputs": [{ "artifactId": "review_verdict_artifact", "required": true }],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "write_allowed",
+        "collectDiff": true,
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "If review rejects, fix blocking issues and produce an updated patch artifact." }
+      },
+      "outputs": [{ "id": "fix_patch_artifact", "title": "Fix patch artifact", "mediaType": "application/json", "required": false }]
+    },
+    {
+      "id": "finalize",
+      "kind": "agent",
+      "title": "Final handoff",
+      "dependsOn": ["review_gate"],
+      "inputs": [
+        { "artifactId": "patch_artifact", "required": true },
+        { "artifactId": "verification_artifact", "required": true },
+        { "artifactId": "review_verdict_artifact", "required": true }
+      ],
+      "agent": {
+        "backend": "opencode",
+        "agentId": "coding-leader",
+        "workspaceMode": "isolated_worktree",
+        "writePolicy": "read_only",
+        "requireArtifactManifest": true,
+        "prompt": { "type": "inline", "text": "Produce final report with changed files, verification summary, review summary, risks, assumptions, and artifact refs." }
+      },
+      "outputs": [{ "id": "final_report_artifact", "title": "Final report artifact", "mediaType": "text/markdown", "required": true }]
+    }
+  ],
+  "edges": [
+    { "from": "plan", "to": "discover_codebase", "when": "success" },
+    { "from": "plan", "to": "research_external", "when": "success" },
+    { "from": "plan", "to": "advisor_check", "when": "success" },
+    { "from": "discover_codebase", "to": "join_findings", "when": "success" },
+    { "from": "research_external", "to": "join_findings", "when": "success" },
+    { "from": "advisor_check", "to": "join_findings", "when": "success" },
+    { "from": "join_findings", "to": "implement", "when": "success" },
+    { "from": "implement", "to": "verify", "when": "success" },
+    { "from": "implement", "to": "review", "when": "success" },
+    { "from": "verify", "to": "review", "when": "success" },
+    { "from": "review", "to": "review_gate", "when": "success" },
+    { "from": "review_gate", "to": "implement_fix", "when": "failure" },
+    { "from": "review_gate", "to": "finalize", "when": "success" }
+  ]
+}
