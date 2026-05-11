@@ -9,39 +9,37 @@ const required = [
   "docs/ARCHITECTURE.md",
   "docs/FLOW_SPEC.md",
   "docs/LOCAL_RUNNER.md",
+  "docs/WORKER_BACKEND.md",
   "docs/OPENCODE_BACKEND.md",
   "docs/ARTIFACTS.md",
   "docs/GATES.md",
-  "docs/SANDBOX.md",
   "docs/STATE_STORE.md",
   "docs/CLI.md",
-  "docs/API.md",
-  "docs/SECURITY.md",
   "docs/TEST_PLAN.md",
   "docs/ROADMAP.md",
   "packages/contracts/src/index.ts",
-  "packages/graph-ir/src/index.ts",
   "packages/flow-spec/src/index.ts",
   "packages/runner-local/src/index.ts",
   "packages/backend-opencode/src/index.ts",
-  "packages/worker-mock/src/index.ts",
+  "packages/backend-mock/src/index.ts",
   "packages/gate-engine/src/index.ts",
   "packages/state-store/src/index.ts",
-  "packages/policy/src/index.ts",
-  "packages/sdk/src/index.ts",
+  "packages/artifact-store/src/index.ts",
+  "packages/flow-kernel/src/index.ts",
   "packages/testkit/src/index.ts",
-  "packages/sandbox/src/index.ts",
   "apps/cli/src/index.ts",
-  "apps/api/src/index.ts",
-  "apps/worker/src/index.ts",
-  "examples/flows/review-backed-coding-task.flow.json"
+  "examples/flows/review-backed-coding-flow-lite.flow.json",
+  "examples/flows/review-backed-coding-flow-lite.yaml",
+  "examples/fixtures/golden-ok-run/expected-final-state.json",
+  "examples/fixtures/golden-review-reject-run/expected-final-state.json",
+  "examples/fixtures/golden-missing-artifact-run/expected-final-state.json",
+  "examples/fixtures/golden-parallel-wave-run/expected-final-state.json",
+  "examples/fixtures/golden-worker-failure-run/expected-final-state.json",
+  "examples/fixtures/golden-cancel-run/expected-final-state.json"
 ];
 
 const forbidden = [
-  "apps/flow-api/src/index.ts",
-  "apps/studio/src/index.ts",
-  "workers/local-runner/src/index.ts",
-  "packages/sandbox-manager/src/index.ts"
+  "apps/studio/src/index.ts"
 ];
 
 const missing = required.filter((file) => !existsSync(join(process.cwd(), file)));

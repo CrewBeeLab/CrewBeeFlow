@@ -5,8 +5,7 @@ export const stateStoreTables = [
   "worker_sessions",
   "run_events",
   "artifact_refs",
-  "gate_decisions",
-  "verification_runs"
+  "gate_decisions"
 ] as const;
 
 export type StateStoreTable = (typeof stateStoreTables)[number];

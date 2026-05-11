@@ -2,5 +2,8 @@
   "name": "@crewbee-flow/gate-engine",
   "version": "0.1.0",
   "type": "module",
-  "main": "src/index.ts"
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

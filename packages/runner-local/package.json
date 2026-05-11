@@ -1,5 +1,5 @@
 {
-  "name": "@crewbee/runner-local",
+  "name": "@crewbee-flow/runner-local",
   "version": "0.1.0",
   "type": "module",
   "private": true,

@@ -1,8 +1,8 @@
 # HTTP API
 
-CrewBeeFlow API is a headless local/server API and is not bound to any UI.
+CrewBeeFlow API is a future headless local/server API and is not bound to any UI. It is not a v0.1 Flow Kernel delivery requirement; v0.1 is Library + CLI first.
 
-Core routes:
+Deferred core routes:
 
 - `POST /api/flow-runs`
 - `GET /api/flow-runs/:runId`

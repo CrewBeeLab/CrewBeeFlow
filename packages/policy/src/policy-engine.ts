@@ -1,4 +1,4 @@
-import type { ArtifactContract, GateNodeSpec, RetryPolicy } from "../../flow-spec/src/index.ts";
+import type { ArtifactContract, GateNodeSpec } from "../../flow-spec/src/index.ts";
 
 export type PermissionDecision = "allow" | "ask" | "deny";
 
@@ -25,7 +25,6 @@ export interface EffectiveNodePolicy {
   sandboxProfile: "git-worktree";
   writePolicy: "read_only" | "write_allowed" | "diff_only";
   timeoutSec: number;
-  retry: RetryPolicy;
   artifactContracts: ArtifactContract[];
   requiredGates: GateNodeSpec[];
   permissionPolicy: PermissionPolicy;

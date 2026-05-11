@@ -1,68 +1,52 @@
-# MVP 实现方案
+# MVP Implementation Plan
 
-英文版本：[MVP_IMPLEMENTATION.md](./MVP_IMPLEMENTATION.md)。
+英文版见 [MVP_IMPLEMENTATION.md](./MVP_IMPLEMENTATION.md)。
 
 ## 目标
 
-CrewBeeFlow MVP 要证明 CrewBee Agent Team 资产可以作为可验证、可审计、headless DAG workflow 运行。OpenCode 是首个 worker host，但 CrewBeeFlow 负责 graph state、artifacts、gates、verification evidence 与 final handoff 语义。
+CrewBeeFlow v0.1 是 Flow Kernel，不是完整 Agent workflow platform。它只证明四件事：DAG dependencies、两节点只读 parallel wave、artifact-required blocking、review verdict blocking / fix loop routing。
 
-## 当前已实现切片
+## v0.1 必须切片
 
-### FlowSpec contracts
+- 根契约：`FlowSpec v0`、`NodeSpec v0`（含嵌套 AgentNodeSpec、VerificationNodeSpec、GateNodeSpec）、`ArtifactRef v0`、`ArtifactManifest v0`、`RunEventEnvelope v0`、`WorkerBackend v0`、`GateDecision v0`。
+- Runner：LocalRunner first；TemporalRunner 明确后置。
+- Workers：`MockWorkerBackend` 用于 tests / golden runs，`OpenCodeWorkerBackend` prototype 用于证明真实 worker path。
+- Gates：只做 `ArtifactRequiredGate` 与 `ReviewVerdictGate`。
+- Flow：只做 `review-backed-coding-flow-lite.yaml`，当前测试使用 JSON mirror。
+- 存储：SQLite 是目标边界，当前实现为 in-memory test store；local artifact files + manifest refs；不做完整 provenance / lifecycle。
 
-- 已有 `FlowSpec`、`NodeSpec`、`EdgeSpec`、`ArtifactContract`、`GateNodeSpec` 与 run status 类型。
-- `validateFlowSpec` 校验 node references、dependency cycles、required node payload sections 与 upstream artifact references。
-- `getReadyNodeIds` 实现当前 completed-only success-path ready set。
-- `examples/flows/review-backed-coding-flow.v0.3.json` 表达项目书 flagship flow 形态：plan、parallel discovery/research/advisor wave、join、implement、verify、review gate、failure fix branch 与 finalize branch。
+## 当前实现切片
 
-### Artifact store
-
-- `ArtifactStore` 定义 put/get/list/delete。
-- `LocalArtifactStore` 写本地文件、计算 sha256/size、返回 `ArtifactRef`，并限制 get/delete 只能访问 artifact root 内路径。
-- `LocalArtifactPath` 把文件系统路径布局从 blob-store 行为中分离。
-
-### State store
-
-- `StateStore` 定义 flow/node/event/artifact/session/gate 持久化边界。
-- `InMemoryStateStore` 为 tests 与 local runner development 实现该 contract。
-- PostgreSQL 是 durable target；Drizzle repository 与 migration 尚未实现。
-
-### Runner 与 backend 边界
-
-- `LocalRunner` 当前校验 FlowSpec 和初始 ready node，然后返回 created run handle。
-- `OpenCodeWorkerBackend` 目前是 typed boundary/stub，不是真实 HTTP client。
-- `FakeWorkerBackend` 可用于 testkit。
-- `WorkerCapability` 已进入根 backend contract，并由 fake 与 OpenCode stub 实现。
-
-### Studio integration boundary
-
-- `FlowBridge` 已定义为 Studio/client 可消费契约：list flows、start/list/get runs、subscribe events、cancel/retry nodes、decide gates、open/list artifacts。
-- Studio 是控制与展示入口；Flow 仍是状态权威。
+- `packages/flow-spec` 定义 v0 FlowSpec / NodeSpec，含嵌套 agent、verification、join 和 gate sub-specs；ArtifactContract 输出和 ArtifactInputRef 输入；校验 v0 lite graph、`dependsOn` dependencies、ready set 与上游 artifact requirements。
+- `packages/contracts` 包含 v0 event、artifact（ArtifactRef、ArtifactManifest）、worker（WorkerBackend、BackendEvent）和 gate decision（GateDecision、GateDecisionRecord、ReviewVerdictArtifact）契约。
+- `packages/gate-engine` 评估 artifact-required 和 review verdict gates。缺失 verdict → `INSUFFICIENT_MATERIALS`，`OKAY` → `PASS`，`REJECT` → `REJECT`。
+- `packages/flow-kernel` 提供 kernel 创建入口，连接 LocalRunner 与 StateStore。
+- `packages/runner-local` 实现 FlowRunner（start、getRun、subscribe、cancel），持久化 run/node 记录与初始事件。
+- `packages/artifact-store` 和 `packages/state-store` 提供本地/测试持久化切片。
+- `packages/backend-mock` 和 `packages/testkit` 提供 MockWorkerBackend / FakeWorkerBackend 用于确定性测试。
+- `packages/backend-opencode` 提供 OpenCode WorkerBackend prototype 边界。
 
 ## MVP 缺口
 
-- 尚未安装完整 TypeScript compiler/typecheck script。
-- LocalRunner 尚未创建持久 FlowRun/NodeRun，也不执行 nodes。
-- FlowBridge 目前只是 contract，尚未接入 HTTP API 或 SDK 实现。
-- 尚未从 backend messages/diff 收集 artifacts。
-- GateExecutor 与 VerificationNodeExecutor 尚未实现。
-- Git worktree sandbox 当前只构造 refs，不执行 `git worktree` 命令。
-- OpenCode HTTP API 尚未接线。
-- CLI/API/SDK 仍是脚手架。
-- Reconciliation 只是 placeholder report。
+- LocalRunner 尚未执行 waves 或 nodes。
+- Artifact manifest 提取和 schema 校验未接入节点完成流程。
+- Verification 命令执行未实现。
+- OpenCode HTTP APIs 未接入。
+- CLI 是 v0.1 目标控制面；API/SDK 仍为后续阶段的 placeholder。
+- Golden runs 尚未生成。
 
-## 推荐执行顺序
+## 下一步执行顺序
 
-1. 增加真实 TypeScript build/typecheck script。
-2. 将 LocalRunner 接入 `StateStore`，持久化 created/running/completed/failed 状态流转。
-3. 用 `FakeWorkerBackend` 执行一个 agent node 并收集 declared artifact。
-4. 增加 verification command execution 与 test-report artifact。
-5. 增加 reviewer verdict gate 与 human approval gate。
-6. 用 OpenCode HTTP backend contract tests 替换 fake-only 路径。
-7. 增加 CLI/API 的 run/status/events/artifacts/gate decision 命令。
-8. 基于持久状态与 worker sessions 增加 best-effort reconciliation。
+1. 执行一个 `MockWorkerBackend` agent 节点并收集其声明的 artifact manifest。
+2. 添加 maxParallel=2 wave 执行，运行 `discover_codebase` 和 `risk_check`。
+3. 在下游调度前实现 ArtifactRequiredGate 检查。
+4. 实现 verification 命令执行和 `VerificationArtifact` 创建。
+5. 接入 ReviewVerdictGate 路由：OKAY / REJECT / INSUFFICIENT_MATERIALS。
+6. 在 lite flow 上添加 CLI `run / status / inspect / events / artifacts / cancel / doctor`。
+7. 添加 OpenCodeWorkerBackend prototype path，至少运行一个真实节点。
+8. 创建六个 golden runs：OKAY、REJECT→fix、missing verification、parallel wave、worker failure、cancel。
 
-## 当前验证基线
+## 验证基线
 
 ```bash
 npm run diagnostics
@@ -70,4 +54,4 @@ npm test
 npm run build
 ```
 
-当前 `npm run build` 是轻量 build-check，不是 `tsc --noEmit` 替代品。
+`npm run build` 目前是轻量级 build-check 脚本，不是未来 TypeScript typecheck 的替代。

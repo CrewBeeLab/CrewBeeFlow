@@ -1,7 +1,5 @@
 export type * from "./identifiers.ts";
 export type * from "./schema-types.ts";
-export type * from "./retry-policy.ts";
-export type * from "./model-selection.ts";
 export type * from "./artifact-contract.ts";
 export type * from "./gate-spec.ts";
 export type * from "./verification-spec.ts";

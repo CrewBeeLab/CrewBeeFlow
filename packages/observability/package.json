@@ -1,5 +1,5 @@
 {
-  "name": "@crewbee/observability",
+  "name": "@crewbee-flow/observability",
   "version": "0.1.0",
   "type": "module",
   "private": true,

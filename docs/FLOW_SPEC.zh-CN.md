@@ -1,59 +1,120 @@
-# FlowSpec
+# FlowSpec v0
 
-英文版本：[FLOW_SPEC.md](./FLOW_SPEC.md)。
+`FlowSpec` 是 Flow Kernel 的 runner-neutral v0 契约。当前 active schema version 是 `crewbee.flow.v0`。
 
-`FlowSpec` 是 CrewBeeFlow DAG 的 versioned、serializable、runner-neutral 定义。MVP schema version 为 `crewbee.flow.v1`。
+英文版见 [FLOW_SPEC.md](./FLOW_SPEC.md)。
 
-## 核心概念
+## 最小契约
 
-- `FlowSpec`：flow identity、defaults、nodes、edges、policies、metadata。
-- `NodeSpec`：agent、gate、artifact_check、verification、join、branch、noop。
-- `EdgeSpec`：带 success/failure/always 语义的依赖边。
-- `ArtifactContract`：节点输出的 typed artifact contract。
-- `GateNodeSpec`：human approval、reviewer verdict、artifact validation、verification result、policy check。
+```ts
+interface FlowSpec {
+  schemaVersion: "crewbee.flow.v0";
+  flowId: string;
+  version: string;
+  title: string;
+  description?: string;
+  defaults?: FlowDefaults;
+  inputSchema?: JsonSchema;
+  nodes: NodeSpec[];
+  edges?: EdgeSpec[];
+  policies?: FlowPolicy[];
+  metadata?: Record<string, unknown>;
+}
 
-## Runtime-neutral contract
+interface FlowDefaults {
+  backend?: "mock" | "opencode";
+  workspaceMode?: "shared_workspace" | "git_worktree";
+  maxParallel?: number;
+  maxFixAttempts?: number;
+  artifactRoot?: string;
+  timeoutSec?: number;
+}
 
-FlowSpec 不绑定 backend 或 runner。Agent node 可以选择 MVP backend `opencode`，但 graph semantics、artifact contracts、gate policies、verification nodes 和 run events 都属于 CrewBeeFlow 自己的契约。
+interface NodeSpec {
+  id: string;
+  kind: "agent" | "verification" | "join" | "gate" | "finalize";
+  title: string;
+  description?: string;
+  dependsOn?: string[];
+  when?: string;
+  agent?: AgentNodeSpec;
+  verification?: VerificationNodeSpec;
+  join?: JoinNodeSpec;
+  gate?: GateNodeSpec;
+  inputs?: ArtifactInputRef[];
+  outputs?: ArtifactContract[];
+  policy?: NodePolicy;
+  metadata?: Record<string, unknown>;
+}
 
-## 依赖规则
+interface AgentNodeSpec {
+  backend?: "mock" | "opencode";
+  agentId: string;
+  prompt: PromptSpec;
+  workspaceMode?: "shared_workspace" | "git_worktree";
+  writePolicy?: "read_only" | "write_allowed";
+  requireArtifactManifest?: boolean;
+  collectDiff?: boolean;
+}
 
-节点可以通过 `dependsOn`、`edges` 或二者共同声明依赖。当前实现：
+interface PromptSpec {
+  type: "inline" | "template_ref";
+  text?: string;
+  templateId?: string;
+  variables?: Record<string, string>;
+}
 
-- `getNodeDependencyIds`：合并 `dependsOn` 与所有 incoming edge source，用于 validation/cycle check；
-- `getSuccessPathDependencyIds`：合并 `dependsOn` 与非 failure incoming edges，用于 completed-only scheduling；
-- `getReadyNodeIds`：返回 success-path dependencies 已 completed 且尚未 started/completed 的节点。
+interface ArtifactContract {
+  id: string;
+  type: string;
+  title: string;
+  required?: boolean;
+  mediaType: "application/json" | "text/markdown" | "text/plain" | "text/x-diff";
+  schemaRef?: string;
+  path?: string;
+  maxSizeBytes?: number;
+}
 
-当前 ready-set 不调度 failure-edge target；这需要后续 runner state projection 能观察 upstream failure。
+interface ArtifactInputRef {
+  artifactId: string;
+  fromNodeId?: string;
+  required?: boolean;
+  alias?: string;
+}
+```
+
+`edges` 在代码中保留为兼容字段，但 v0.1 canonical flows 应仅使用 `dependsOn` 加 `when`。
+
+## Kernel 节点词汇
+
+- `agent`：plan、只读 discovery/risk checks、implementation 或 fix-loop 工作。通过 `AgentNodeSpec` 定义，含 `agentId`、`writePolicy`、`prompt`。
+- `verification`：命令/证据收集，产出 `VerificationArtifact`。通过 `VerificationNodeSpec` 定义，含 commands 和 `outputArtifactId`。
+- `join`：两节点 parallel wave 后的系统 join；v0.1 将其用作 implementation 前的显式 fan-in 点。通过 `JoinNodeSpec` 定义。
+- `gate`：v0.1 review verdict gate；消费已验证的 artifacts 并产出 `ReviewVerdictArtifact`。通过 `GateNodeSpec` 定义，含 `reviewArtifactId`、`passVerdict`、`rejectVerdict`。
+- `finalize`：最终报告生成；没有 patch、verification 和 review verdict artifacts 时不能运行。
 
 ## Artifact 规则
 
-下游节点应消费 typed artifacts，而不是自然语言 transcript。当前 validator 会拒绝：
+v0.1 直接使用 artifact 类型名称：`PlanArtifact`、`DiscoveryArtifact`、`RiskCheckArtifact`、`PatchArtifact`、`VerificationArtifact`、`ReviewVerdictArtifact` 和 `FinalReportArtifact`。
 
-- 没有上游输出匹配的 input artifact；
-- 重复或跨节点歧义的 output artifact id；
-- gate `requiredArtifacts` 中没有上游输出匹配的 artifact。
+节点输出声明完整的 `ArtifactContract` 对象，含 `id`、`type`、`title`、`mediaType`、`schemaRef` 和 `required`。节点输入声明 `ArtifactInputRef` 对象，含 `artifactId` 和 `required`。
 
-当前 validator 尚不执行 artifact payload JSON Schema；payload validation 属于运行时 artifact pipeline。
+校验当前检查 schema version、重复 node ID、agent/finalize 节点必须有 agent.agentId、gate/verification sub-specs、缺失依赖、依赖循环、单节点内重复输出、`inputs` 对上游输出的引用、以及 gate 必需 artifact 引用。运行时 payload schema 校验属于 artifact manifest pipeline。
 
-## 当前校验范围
+## 规范 v0.1 flow
 
-- `schemaVersion === "crewbee.flow.v1"`；
-- duplicate node id；
-- agent/gate/verification node 缺少对应 payload section；
-- edge / `dependsOn` 引用 missing node；
-- 基于 `dependsOn + edges` 的 cycle detection；
-- duplicate output artifact id；
-- input/gate artifact 是否来自上游输出。
-
-## MVP 示例
-
-`examples/flows/review-backed-coding-task.flow.json` 是当前 canonical flow：
+`examples/flows/review-backed-coding-flow-lite.yaml` 是当前活跃的旗舰 flow；`review-backed-coding-flow-lite.flow.json` 是当前测试 mirror：
 
 ```text
-explore → implement → verify → review → review_gate → finalize
+plan
+  → parallel: discover_codebase + risk_check
+  → join_findings
+  → implement
+  → verify
+  → review_gate
+  → OKAY: finalize
+  → REJECT: implement_fix
+  → INSUFFICIENT_MATERIALS: verify
 ```
 
-它包含 implementation diff、verification report、reviewer verdict 和 final handoff artifacts。
-
-`examples/flows/review-backed-coding-flow.v0.3.json` 是项目书 v0.3 flagship fixture。它增加了显式 `plan` 节点、三节点 parallel discovery wave（`discover_codebase`、`research_external`、`advisor_check`）、`join_findings`、implementation、verification、review verdict gate、failure-edge fix branch 与 finalize branch。当前它是已验证 fixture，还不是完整可执行 LocalRunner 场景。
+这取代了更早的宽泛 v0.3 fixture，使用两节点 parallel wave 和两个必需 gate：`ArtifactRequiredGate` 与 `ReviewVerdictGate`。

@@ -1,0 +1,4 @@
+{
+  "flowId": "review-backed-coding-flow-lite",
+  "parallelWave": ["discover_codebase", "risk_check"]
+}

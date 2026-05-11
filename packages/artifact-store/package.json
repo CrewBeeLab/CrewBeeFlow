@@ -1,5 +1,5 @@
 {
-  "name": "@crewbee/artifact-store",
+  "name": "@crewbee-flow/artifact-store",
   "version": "0.1.0",
   "type": "module",
   "private": true,

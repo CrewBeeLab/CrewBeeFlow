@@ -12,7 +12,6 @@ export interface FlowBridge {
   subscribeRunEvents(runId: FlowRunId): AsyncIterable<RunEventEnvelope>;
   cancelRun(runId: FlowRunId): Promise<void>;
   retryNode(input: RetryNodeInput): Promise<void>;
-  decideGate(input: GateDecisionInput): Promise<void>;
   getArtifact(ref: ArtifactRef): Promise<ArtifactContent>;
   listArtifacts(runId: FlowRunId): Promise<ArtifactRef[]>;
 }
@@ -36,9 +35,9 @@ export interface FlowValidationReport {
 export interface StartFlowRunInput {
   flowSpec: FlowSpec;
   projectDir: string;
-  input?: unknown;
-  requestedBy?: string;
-  idempotencyKey?: string;
+  task: string;
+  backend?: "mock" | "opencode";
+  variables?: Record<string, unknown>;
 }
 
 export interface ListRunsInput {
@@ -69,14 +68,6 @@ export interface NodeRunSummary {
 export interface RetryNodeInput {
   runId: FlowRunId;
   nodeId: NodeId;
-}
-
-export interface GateDecisionInput {
-  runId: FlowRunId;
-  nodeId: NodeId;
-  decision: "approved" | "rejected";
-  decidedBy?: string;
-  note?: string;
 }
 
 export interface ArtifactContent {

@@ -2,26 +2,33 @@
 
 Chinese version: [ROADMAP.zh-CN.md](./ROADMAP.zh-CN.md).
 
+## Direction
+
+CrewBeeFlow keeps the long-term Agent DAG Workflow Engine vision, but the delivery route is Kernel first, platform later.
+
 ## Milestones
 
-- M0: engineering initialization and contracts.
-- M1: StateStore, ArtifactStore, Sandbox.
-- M2: OpenCodeWorkerBackend.
-- M3: LocalRunner alpha.
-- M4: Gate and verification MVP.
-- M5: CLI, API, SDK.
-- M6: reconciliation and hardening.
+- A: project-book v0.5 alignment and MVP scope reduction.
+- B: Root Contracts v0.
+- C: Flow Kernel with MockWorker.
+- D: `review-backed-coding-flow-lite` executable path.
+- E: OpenCodeWorkerBackend prototype.
+- F: dogfood / golden runs / CLI demo.
+- G: Studio Flow Preview.
+- H: presets / Builder Lite after dogfood demand.
+- I: TemporalRunner / durable Flow after LocalRunner stabilizes.
 
 ## Current status
 
-- M0 is mostly complete as a scaffold: workspace layout, public docs, WorkerCapability/FlowBridge/GateDecision/root contracts, `graph-ir` compatibility entrypoint, example flows, and validation tests exist.
-- M1 is partially complete: `LocalArtifactStore` and `InMemoryStateStore` are implemented and tested; git worktree sandbox remains a reference builder only, not a command-executing sandbox manager.
-- M2 is a boundary stub: `OpenCodeWorkerBackend` exposes the WorkerBackend shape but does not yet call OpenCode HTTP APIs.
-- M3 is a skeleton: LocalRunner validates a FlowSpec and persists created/running run state plus initial ready nodes when a StateStore is supplied, but does not execute DAG nodes.
-- M4-M6 are planned and documented at the contract/scaffold level only.
+- A is implemented in public docs and framework vocabulary.
+- B is partially implemented: core v0 contracts exist and tests cover the canonical lite flow.
+- C is scaffolded: LocalRunner can create a run and mark initial ready nodes, but cannot execute nodes yet.
+- D-F are next; G-I are explicitly later.
 
 ## Next recommended slice
 
-The next low-risk MVP slice is to make `LocalRunner` use `ArtifactStore`, `SandboxManager`, and `MockWorkerBackend` for a single agent node attempt in tests. That will turn the existing contracts into an executable local flow without requiring OpenCode HTTP integration yet.
+Make LocalRunner execute a single MockWorker node and collect a declared artifact manifest, then extend it to run the two ready nodes `discover_codebase` and `risk_check` as a parallel wave.
 
-The next flagship-evidence slice after that is a LocalRunner test for `review-backed-coding-flow.v0.3.json` that proves the plan node unlocks the three-node parallel discovery wave and `join_findings` waits for all required findings.
+## Deferred by policy
+
+TemporalRunner, Workflow Builder, dynamic DAG, mature multi-harness, full Studio Cockpit, artifact provenance lifecycle, cost dashboard, and enterprise sandbox stay outside v0.1 unless they pass the MVP Gate Test.

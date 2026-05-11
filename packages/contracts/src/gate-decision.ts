@@ -1,24 +1,23 @@
 import type { ArtifactRef } from "./artifacts.ts";
-import type { NodeId } from "../../flow-spec/src/index.ts";
+import type { FlowRunId, GateDecisionId, NodeId } from "../../flow-spec/src/index.ts";
 
-export type GateDecision =
-  | {
-      verdict: "PASS";
-      summary: string;
-      evidenceRefs: ArtifactRef[];
-    }
-  | {
-      verdict: "REJECT";
-      summary: string;
-      blockingIssues: string[];
-      nextNodeId?: NodeId;
-    }
-  | {
-      verdict: "INSUFFICIENT_MATERIALS";
-      summary: string;
-      missingEvidence: string[];
-      nextNodeId?: NodeId;
-    };
+export interface GateDecision {
+  decision: "PASS" | "REJECT" | "INSUFFICIENT_MATERIALS" | "CANCELED";
+  reason: string;
+  missingArtifacts?: string[];
+  nextNodeIds?: string[];
+}
+
+export interface GateDecisionRecord {
+  id: GateDecisionId;
+  runId: FlowRunId;
+  nodeId: NodeId;
+  attempt: number;
+  decision: "PASS" | "REJECT" | "INSUFFICIENT_MATERIALS" | "CANCELED";
+  reason: string;
+  payload?: unknown;
+  createdAt: string;
+}
 
 export interface ReviewVerdictArtifact {
   verdict: "OKAY" | "REJECT" | "INSUFFICIENT_MATERIALS";
@@ -27,4 +26,5 @@ export interface ReviewVerdictArtifact {
   blockingIssues: string[];
   evidenceChecked: string[];
   missingEvidence?: string[];
+  riskNotes?: string[];
 }

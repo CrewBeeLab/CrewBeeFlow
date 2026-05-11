@@ -2,11 +2,11 @@
 
 英文版本：[STATE_STORE.md](./STATE_STORE.md)。
 
-StateStore contract 面向 PostgreSQL durable state，跟踪 flow runs、node runs、worker sessions、run events、artifact refs、gate decisions 和 verification runs。
+v0.1 StateStore 边界跟踪 flow runs、node runs、run events、artifact refs、worker sessions 与 gate decisions，用于 local/test execution。SQLite 是 v0.1 目标 store；PostgreSQL 是后续 durable / read-model target。
 
 `run_events` 应是 append-only。`flow_runs` 与 `node_runs` 是当前状态 projection。
 
-PostgreSQL 仍然是 indexed state 与 event persistence 的目标持久实现。
+当前仓库仍使用 `InMemoryStateStore` 做测试。SQLiteStateStore 与可选 JSONL debug mirror 是下一步实现切片。
 
 ## 当前 InMemoryStateStore
 
@@ -28,4 +28,6 @@ PostgreSQL 仍然是 indexed state 与 event persistence 的目标持久实现�
 - migrations；
 - transaction boundaries；
 - persisted reconciliation queries；
-- verification run persistence 的完整实现。
+- SQLiteStateStore implementation；
+- optional JSONL debug mirror；
+- PostgreSQL read model。

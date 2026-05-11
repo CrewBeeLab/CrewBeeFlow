@@ -4,7 +4,7 @@ CrewBeeFlow is artifact-first: downstream nodes consume typed artifacts instead 
 
 Chinese version: [ARTIFACTS.zh-CN.md](./ARTIFACTS.zh-CN.md).
 
-MVP artifacts include JSON manifests, diffs, verification reports, review verdicts, and final handoff documents. Large payloads belong in blob storage; PostgreSQL stores refs, hashes, sizes, metadata, and schema refs.
+v0.1 artifacts are intentionally small: `PlanArtifact`, `DiscoveryArtifact`, `RiskCheckArtifact`, `PatchArtifact`, `VerificationArtifact`, `ReviewVerdictArtifact`, and `FinalReportArtifact`. Agent nodes must produce `ArtifactManifest` files using `crewbee.artifact-manifest.v0`. Large provenance, promotion lifecycle, encryption, cost, and audit systems are deferred.
 
 `LocalArtifactStore` is the MVP filesystem blob-store implementation. It writes payloads under the `LocalArtifactPath` layout rooted in the configured artifact directory, computes sha256 and size metadata, returns `ArtifactRef` records, and supports list/get/delete for local runner and testkit integration. Durable artifact indexing remains the StateStore's responsibility; the local store's in-process list is a runtime convenience.
 
@@ -17,11 +17,15 @@ Implemented API surface:
 
 `LocalArtifactStore` is not a durable artifact index. Reconstructing refs after process restart is the responsibility of the durable StateStore.
 
+## Artifact manifest v0
+
+Each completed node should write `.crewbee-flow/runs/<runId>/nodes/<nodeId>/attempt-<n>/artifact-manifest.json` with `schemaVersion: "crewbee.artifact-manifest.v0"`, item `artifactId`, `type`, `mediaType`, `path`, optional `summary`, and optional `schemaRef`.
+
 ## Validation boundary
 
-FlowSpec validation checks that artifact inputs and gate-required artifacts refer to declared upstream outputs and that output artifact IDs are unambiguous. Runtime artifact validation then checks actual payload presence, media type, size, hash, optional schema, and retention policy before a node can complete.
+FlowSpec validation checks that `require` and gate-required artifacts refer to declared upstream outputs. Runtime artifact validation then checks actual manifest presence and schema validity before a downstream node can run.
 
-## Canonical artifact types
+## Canonical artifact media types
 
 - `application/vnd.crewbee.artifact-manifest+json`
 - `application/json` typed manifests

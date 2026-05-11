@@ -1,27 +1,34 @@
 # Roadmap
 
-英文版本：[ROADMAP.md](./ROADMAP.md)。
+英文版见 [ROADMAP.md](./ROADMAP.md)。
+
+## 方向
+
+CrewBeeFlow 保持长期 Agent DAG Workflow Engine 愿景，但交付路线是 Kernel first，platform later。
 
 ## 里程碑
 
-- M0：工程初始化与核心契约。
-- M1：StateStore、ArtifactStore、Sandbox。
-- M2：OpenCodeWorkerBackend。
-- M3：LocalRunner alpha。
-- M4：Gate 与 verification MVP。
-- M5：CLI、API、SDK。
-- M6：reconciliation 与 hardening。
+- A：项目书 v0.5 对齐与 MVP scope reduction。
+- B：Root Contracts v0。
+- C：Flow Kernel with MockWorker。
+- D：`review-backed-coding-flow-lite` executable path。
+- E：OpenCodeWorkerBackend prototype。
+- F：dogfood / golden runs / CLI demo。
+- G：Studio Flow Preview。
+- H：dogfood 证明需求后再做 presets / Builder Lite。
+- I：LocalRunner 稳定后再做 TemporalRunner / durable Flow。
 
 ## 当前状态
 
-- M0 基本完成为 scaffold：workspace layout、核心 packages、public docs、WorkerCapability/FlowBridge/root contracts、example flows、validation tests 已存在。
-- M1 部分完成：`LocalArtifactStore` 与 `InMemoryStateStore` 已实现并测试；git worktree sandbox 仍只是 ref builder，尚未执行 `git worktree` 命令。
-- M2 是边界 stub：`OpenCodeWorkerBackend` 暴露 WorkerBackend shape，但尚未调用 OpenCode HTTP APIs。
-- M3 是骨架：LocalRunner 校验 FlowSpec 并返回 created handle，但不执行 DAG nodes。
-- M4-M6 目前主要是 contract/scaffold/documentation。
+- A 已在公开文档与框架词汇中落地。
+- B 部分完成：核心 v0 contracts 已存在，测试覆盖 canonical lite flow。
+- C 已脚手架化：LocalRunner 可以创建 run 并标记初始 ready nodes，但还不能执行 nodes。
+- D-F 是下一阶段；G-I 明确后置。
 
-## 推荐下一步
+## 下一步建议切片
 
-下一步低风险 MVP slice：让 `LocalRunner` 通过 `StateStore`、`ArtifactStore`、`SandboxManager` 和 `FakeWorkerBackend` 在测试中执行一个单 agent node attempt。这样可以先跑通本地 flow，不依赖 OpenCode HTTP 集成。
+让 LocalRunner 执行一个 MockWorker node 并收集 declared artifact manifest，然后扩展到以 parallel wave 执行 `discover_codebase` 和 `risk_check` 两个 ready nodes。
 
-之后的旗舰证据 slice：为 `review-backed-coding-flow.v0.3.json` 增加 LocalRunner 测试，证明 plan 节点能解锁三节点 parallel discovery wave，且 `join_findings` 会等待所有必需 findings。
+## 按策略后置
+
+TemporalRunner、Workflow Builder、dynamic DAG、成熟 multi-harness、完整 Studio Cockpit、artifact provenance lifecycle、cost dashboard、enterprise sandbox 都不进入 v0.1，除非通过 MVP Gate Test。

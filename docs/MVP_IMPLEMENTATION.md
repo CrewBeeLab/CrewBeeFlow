@@ -4,74 +4,49 @@ Chinese version: [MVP_IMPLEMENTATION.zh-CN.md](./MVP_IMPLEMENTATION.zh-CN.md).
 
 ## Goal
 
-CrewBeeFlow MVP should prove that CrewBee Agent Team assets can run as a verifiable, auditable, headless DAG workflow. OpenCode is the first worker host, but CrewBeeFlow owns graph state, artifacts, gates, verification evidence, and final handoff semantics.
+CrewBeeFlow v0.1 is a Flow Kernel, not a full Agent workflow platform. It must prove four things only: DAG dependencies, a two-node read-only parallel wave, artifact-required blocking, and review verdict blocking / fix loop routing.
+
+## Must-have v0.1 slices
+
+- Root contracts: `FlowSpec v0`, `NodeSpec v0` (with nested AgentNodeSpec, VerificationNodeSpec, GateNodeSpec), `ArtifactRef v0`, `ArtifactManifest v0`, `RunEventEnvelope v0`, `WorkerBackend v0`, `GateDecision v0`.
+- Runner: `LocalRunner` first; TemporalRunner is explicitly later.
+- Workers: `MockWorkerBackend` for tests/golden runs and `OpenCodeWorkerBackend` prototype for one real-worker path.
+- Gates: only `ArtifactRequiredGate` and `ReviewVerdictGate`.
+- Flow: only `review-backed-coding-flow-lite.yaml` plus the JSON mirror used by current tests.
+- Storage: SQLite target boundary with current in-memory test implementation; local artifact files + manifest refs; no full provenance or lifecycle.
 
 ## Current implemented slices
 
-### FlowSpec contracts
-
-- `FlowSpec`, `NodeSpec`, `EdgeSpec`, `ArtifactContract`, `GateNodeSpec`, and run status types exist.
-- `packages/graph-ir` now exists as the MVP v0.2 Graph IR public entrypoint while reusing the existing `flow-spec` implementation to avoid a disruptive rename.
-- `validateFlowSpec` validates node references, dependency cycles, required node payload sections, and upstream artifact references.
-- `getReadyNodeIds` implements the current completed-only success-path ready set.
-- `examples/flows/review-backed-coding-flow.v0.3.json` captures the project-book flagship shape: plan, parallel discovery/research/advisor wave, join, implement, verify, review gate, failure fix branch, insufficient-materials branch, and finalize branch.
-
-### Artifact store
-
-- `ArtifactStore` defines put/get/list/delete.
-- `LocalArtifactStore` writes local files, computes sha256 and size, returns `ArtifactRef`, and root-confines get/delete operations.
-- `LocalArtifactPath` separates filesystem layout from blob-store behavior.
-
-### State store
-
-- `StateStore` defines flow/node/event/artifact/session/gate persistence boundaries.
-- `InMemoryStateStore` implements the contract for tests and local runner development.
-- PostgreSQL remains the durable target; no Drizzle repository or migration is implemented yet.
-
-### Runner and backend boundaries
-
-- `LocalRunner` validates FlowSpec and initial readiness. When supplied with a `StateStore`, it now creates a FlowRun, creates NodeRun records, emits `flow.created`/`flow.started`/`node.ready`, and returns a running handle.
-- `packages/worker-mock` now exposes `MockWorkerBackend` as the MVP package entrypoint over the existing testkit fake backend.
-- `OpenCodeWorkerBackend` is currently a typed boundary/stub, not a real HTTP client.
-- `FakeWorkerBackend` exists for testkit usage.
-- `WorkerCapability` is part of the root backend contract and is implemented by both fake and OpenCode stubs.
-
-### Gates
-
-- `GateDecision` and `ReviewVerdictArtifact` are root contracts in `packages/contracts`.
-- `packages/gate-engine` now contains the first deterministic review-gate evaluator: missing verdict becomes `INSUFFICIENT_MATERIALS`, `OKAY` becomes `PASS`, and `REJECT` returns blocking issues plus the configured fix-loop node.
-
-### Studio integration boundary
-
-- `FlowBridge` is defined as a typed contract for Studio/clients: list flows, start/list/get runs, subscribe events, cancel/retry nodes, decide gates, and open/list artifacts.
-- Studio remains a consumer/controller; Flow remains the state authority.
+- `packages/flow-spec` defines v0 FlowSpec / NodeSpec with nested agent, verification, join, and gate sub-specs; ArtifactContract outputs and ArtifactInputRef inputs; validates the v0 lite graph, `dependsOn` dependencies, ready sets, and upstream artifact requirements.
+- `packages/contracts` contains v0 event, artifact (ArtifactRef, ArtifactManifest), worker (WorkerBackend, BackendEvent), and gate decision (GateDecision, GateDecisionRecord, ReviewVerdictArtifact) contracts.
+- `packages/gate-engine` evaluates artifact-required and review verdict gates. Missing verdict → `INSUFFICIENT_MATERIALS`, `OKAY` → `PASS`, `REJECT` → `REJECT`.
+- `packages/flow-kernel` provides the kernel creation entry point wiring LocalRunner with StateStore.
+- `packages/runner-local` implements FlowRunner (start, getRun, subscribe, cancel) and persists created run/node records with initial events.
+- `packages/artifact-store` and `packages/state-store` provide local/test persistence slices.
+- `packages/backend-mock` and `packages/testkit` provide MockWorkerBackend / FakeWorkerBackend for deterministic testing.
+- `packages/backend-opencode` provides the OpenCode WorkerBackend prototype boundary.
 
 ## MVP gaps
 
-- Full TypeScript compiler/typecheck script is not installed.
-- LocalRunner does not yet execute nodes, collect artifacts, or mark terminal run status after execution.
-- FlowBridge is a contract only; no HTTP API or SDK implementation is wired to it yet.
-- Artifact collection from backend messages/diff is not implemented.
-- GateExecutor and VerificationNodeExecutor are not implemented.
-- Git worktree sandbox currently builds refs only; it does not run `git worktree` commands.
+- LocalRunner does not yet execute waves or nodes.
+- Artifact manifest extraction and schema validation are not wired into node completion.
+- Verification command execution is not implemented.
 - OpenCode HTTP APIs are not wired.
-- CLI/API/SDK are scaffolds, not complete user-facing surfaces.
-- Reconciliation is a placeholder report.
+- CLI is the v0.1 target control surface; API/SDK remain placeholders for later phases.
+- Golden runs are not generated yet.
 
-## Execution order
+## Next execution order
 
-1. Add real TypeScript build/typecheck script.
-2. Execute one agent node with `MockWorkerBackend` and collect a declared artifact.
-3. Add maxParallel wave execution over persisted NodeRun records.
-4. Add verification command execution and test-report artifact generation.
-5. Add reviewer verdict and human approval gates.
-6. Replace fake backend test path with OpenCode HTTP backend contract tests.
-7. Add CLI/API commands around run/status/events/artifacts/gate decision.
-8. Add best-effort reconciliation over persisted state and worker sessions.
+1. Execute one `MockWorkerBackend` agent node and collect its declared artifact manifest.
+2. Add maxParallel=2 wave execution for `discover_codebase` and `risk_check`.
+3. Implement ArtifactRequiredGate checks before downstream scheduling.
+4. Implement verification command execution and `VerificationArtifact` creation.
+5. Wire ReviewVerdictGate routing for OKAY / REJECT / INSUFFICIENT_MATERIALS.
+6. Add CLI `run / status / inspect / events / artifacts / cancel / doctor` over the lite flow.
+7. Add OpenCodeWorkerBackend prototype path for one real node.
+8. Create six golden runs: OKAY, REJECT→fix, missing verification, parallel wave, worker failure, cancel.
 
 ## Verification baseline
-
-Current required checks:
 
 ```bash
 npm run diagnostics
@@ -79,4 +54,4 @@ npm test
 npm run build
 ```
 
-`npm run build` is currently a lightweight build-check script. It should not be treated as a substitute for `tsc --noEmit` once TypeScript is installed.
+`npm run build` is currently a lightweight build-check script and is not a substitute for a future TypeScript typecheck.

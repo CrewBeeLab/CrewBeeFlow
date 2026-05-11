@@ -1,23 +1,16 @@
 # Gates
 
-Gates are first-class control nodes, not prompt suggestions.
+Gates are runtime contracts, not prompt suggestions.
 
-MVP gate kinds:
+## v0.1 gate scope
 
-- artifact_validation
-- reviewer_verdict
-- verification_result
-- human_approval
-- policy_check
+Only two gates are in scope:
 
-Human decisions are submitted through CLI or HTTP API.
+- `ArtifactRequiredGate`: a downstream node cannot run until all `require` artifacts are present and valid.
+- `ReviewVerdictGate`: `OKAY` allows finalize, `REJECT` routes to `implement_fix`, and `INSUFFICIENT_MATERIALS` routes back to `verify`.
 
-## MVP v0.2 gate decision contract
+Budget, merge, security, human approval, permission, cost, and broad policy gates are explicitly deferred.
 
-`GateDecision` is a root contract in `packages/contracts` and uses runtime transition language:
+## Current framework slice
 
-- `PASS`: release success-path downstream nodes.
-- `REJECT`: block finalize and route to `gate.onReject` when configured.
-- `INSUFFICIENT_MATERIALS`: block finalize and route to `gate.onInsufficient` when configured.
-
-`packages/gate-engine` currently implements the first deterministic review-gate evaluator over a validated `ReviewVerdictArtifact`. The runner must evaluate gates only from validated artifacts, not raw chat transcripts.
+`packages/gate-engine` contains a deterministic review verdict evaluator over validated `ReviewVerdictArtifact` material. The runner must evaluate gates from artifacts and manifests, never from raw chat transcript claims.

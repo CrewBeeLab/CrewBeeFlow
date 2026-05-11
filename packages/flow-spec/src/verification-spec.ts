@@ -2,9 +2,8 @@ import type { ArtifactId } from "./identifiers.ts";
 
 export interface VerificationNodeSpec {
   commands: VerificationCommand[];
-  workingDirectory?: "sandbox" | "project_root";
-  required?: boolean;
-  outputArtifactId?: ArtifactId;
+  workingDirectory?: "project_root" | "artifact_workspace";
+  outputArtifactId: ArtifactId;
   failNodeOnFailure?: boolean;
 }
 
@@ -13,6 +12,4 @@ export interface VerificationCommand {
   command: string;
   timeoutSec?: number;
   expectedExitCode?: number;
-  captureStdout?: boolean;
-  captureStderr?: boolean;
 }

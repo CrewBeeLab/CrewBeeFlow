@@ -13,6 +13,7 @@ export interface PutArtifactInput {
   nodeId: NodeId;
   attempt: number;
   artifactId: ArtifactId;
+  type: string;
   title?: string;
   mediaType: string;
   payload: Uint8Array | string | object;

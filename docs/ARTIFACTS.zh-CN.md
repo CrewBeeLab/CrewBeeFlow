@@ -4,7 +4,7 @@
 
 CrewBeeFlow 采用 artifact-first 原则：下游节点优先消费 typed artifacts，而不是上游自然语言 transcript。
 
-MVP artifacts 包括 JSON manifests、diffs、verification reports、review verdicts 和 final handoff documents。大 payload 应进入 blob store；PostgreSQL 只保存 refs、hashes、sizes、metadata 和 schema refs。
+v0.1 artifacts 刻意保持很小：`PlanArtifact`、`DiscoveryArtifact`、`RiskCheckArtifact`、`PatchArtifact`、`VerificationArtifact`、`ReviewVerdictArtifact`、`FinalReportArtifact`。Agent nodes 必须使用 `crewbee.artifact-manifest.v0` 输出 `ArtifactManifest` 文件。完整 provenance、promotion lifecycle、加密、成本与审计系统全部后置。
 
 ## 当前 LocalArtifactStore
 
@@ -19,13 +19,17 @@ MVP artifacts 包括 JSON manifests、diffs、verification reports、review verd
 
 持久 artifact indexing 是 StateStore 的责任；LocalArtifactStore 重启后不会自动重建 refs。
 
+## Artifact manifest v0
+
+每个 completed node 应写入 `.crewbee-flow/runs/<runId>/nodes/<nodeId>/attempt-<n>/artifact-manifest.json`，包含 `schemaVersion: "crewbee.artifact-manifest.v0"`、item `artifactId`、`type`、`mediaType`、`path`、可选 `summary` 与可选 `schemaRef`。
+
 ## Validation boundary
 
-FlowSpec validation 会检查 artifact inputs 和 gate-required artifacts 是否引用上游已声明输出，并拒绝歧义 output artifact id。
+FlowSpec validation 会检查 `require` 与 gate-required artifacts 是否引用上游已声明 outputs。
 
-运行时 artifact validation 以后还需要检查实际 payload 是否存在、media type、size、hash、optional schema 与 retention policy。
+运行时 artifact validation 后续检查实际 manifest 是否存在与 schema 是否有效，再允许下游节点运行。
 
-## Canonical artifact types
+## Canonical artifact media types
 
 - `application/vnd.crewbee.artifact-manifest+json`
 - `application/json` typed manifests

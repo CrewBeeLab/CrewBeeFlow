@@ -1,27 +1,14 @@
 import type { ArtifactId, NodeId } from "./identifiers.ts";
-import type { JsonSchemaRef } from "./schema-types.ts";
 
 export interface ArtifactContract {
   id: ArtifactId;
+  type: string;
   title: string;
-  mediaType:
-    | "application/json"
-    | "text/markdown"
-    | "text/plain"
-    | "text/x-diff"
-    | "application/vnd.crewbee.artifact-manifest+json"
-    | "application/vnd.crewbee.review-verdict+json"
-    | "application/vnd.crewbee.test-report+json";
-  schema?: JsonSchemaRef;
   required?: boolean;
-  pathGlobs?: string[];
+  mediaType: "application/json" | "text/markdown" | "text/plain" | "text/x-diff";
+  schemaRef?: string;
+  path?: string;
   maxSizeBytes?: number;
-  visibility?: "internal" | "user_visible" | "debug";
-  retention?: {
-    keepOnSuccess?: boolean;
-    keepOnFailure?: boolean;
-    ttlDays?: number;
-  };
 }
 
 export interface ArtifactInputRef {

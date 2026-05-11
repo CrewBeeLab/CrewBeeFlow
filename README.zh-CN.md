@@ -1,43 +1,41 @@
 # CrewBeeFlow
 
-CrewBeeFlow 是 CrewBeeLab 的独立 headless Agent DAG Workflow Engine。它 OpenCode-first，但不是 OpenCode-only：worker harness 负责 agent session 执行，CrewBeeFlow 负责 graph state、parallel waves、typed artifacts、mandatory gates、run events 与恢复语义。
+CrewBeeFlow 是 CrewBeeLab 的独立 headless Agent DAG Workflow Engine。长期定位不削弱，但 v0.1 强制收敛为小而硬的 Flow Kernel：只用一个 review-backed coding flow 证明 DAG 依赖、两节点 parallel wave、artifact gate 与 review verdict gate。
+
+## v0.1 范围
+
+- **愿景保留**：独立 Agent DAG Workflow Engine、WorkerBackend 边界、Studio-readable events、未来 LocalRunner / TemporalRunner 分层。
+- **MVP 削减**：不做 Workflow Builder、TemporalRunner、成熟 multi-harness、完整 Studio Cockpit、宽泛 gate catalog。
+- **旗舰 flow**：`examples/flows/review-backed-coding-flow-lite.yaml`，当前测试使用 JSON mirror。
+- **Kernel 证明链路**：`plan → parallel(discover_codebase, risk_check) → join_findings → implement → verify → review_gate → finalize`，并保留 `REJECT → implement_fix` 与 `INSUFFICIENT_MATERIALS → verify` 控制路径。
 
 ## 仓库结构
 
 ```text
 apps/
-  cli/       crewbeeflow 命令入口脚手架
-  api/       headless HTTP API 与 run event bridge 脚手架
+  cli/       v0.1 CLI 命令入口脚手架
+  api/       headless API / run-event bridge 脚手架
   worker/    local runner host 脚手架
 packages/
-  graph-ir/         MVP v0.2 Graph IR 兼容入口，复用 flow-spec 实现
-  flow-spec/        FlowSpec、NodeSpec、DAG validation、ready set
-  contracts/        run events、artifacts、WorkerBackend、WorkerCapability、FlowBridge contracts
-  runner-local/     MVP LocalRunner 状态机骨架
-  worker-mock/      MockWorkerBackend MVP 包入口
-  gate-engine/      GateDecision 评估 helpers
-  backend-opencode/ OpenCode WorkerBackend 适配边界
-  artifact-store/   ArtifactStore contract 与 LocalArtifactStore
-  sandbox/          git worktree sandbox 边界
-  state-store/      StateStore contract 与 InMemoryStateStore
-  policy/           permission 与 effective node policy contract
-  observability/    logging 与 trace context helpers
-  sdk/              TypeScript client 边界
-  testkit/          fake backends 与 fixtures
+  flow-spec/        FlowSpec v0、NodeSpec v0、DAG validation、ready set
+  contracts/        ArtifactRef、RunEventEnvelope、WorkerBackend、GateDecision
+  runner-local/     LocalRunner Flow Kernel 脚手架
+  worker-mock/      测试与 golden runs 使用的 MockWorkerBackend 入口
+  gate-engine/      artifact / review gate evaluation helpers
+  backend-opencode/ OpenCode WorkerBackend prototype 边界
+  artifact-store/   local artifact manifest / blob 边界
+  state-store/      local / test 状态存储契约
+  graph-ir/         flow-spec 兼容 re-export
 docs/
-  ARCHITECTURE.md / ARCHITECTURE.zh-CN.md
-  MVP_IMPLEMENTATION.md / MVP_IMPLEMENTATION.zh-CN.md
+  *.md              已按项目书 v0.5 对齐的公开项目 / 框架文档
 ```
 
-## 当前 MVP 状态
+## 当前实现切片
 
-- 已有 FlowSpec / Graph IR / WorkerBackend / Artifact / RunEvent / GateDecision 等核心契约。
-- 已补齐 WorkerCapability 与 FlowBridge 根契约，支持后续 Worker Layer 与 Studio Flow Preview。
-- 已实现 FlowSpec validation、ready-set 计算、上游 artifact 引用校验。
-- 已新增 v0.3 flagship flow fixture，表达 plan → parallel discovery wave → join → implement → verify → review gate → fix/finalize 的目标形态。
-- 已实现 `LocalArtifactStore`，用于本地文件 artifact 存储。
-- 已实现 `InMemoryStateStore`，用于本地/测试状态存储。
-- LocalRunner 已能持久化 created run、node records 与初始 ready events；完整 node execution、OpenCode backend、CLI/API/SDK 仍处于骨架阶段。
+- 根契约已使用 v0.2 工程词汇：`crewbee.flow.v0`、最小 NodeKind（`agent`、`verification`、`join`、`gate`、`finalize`）、ArtifactManifest v0、review gate decision、粗粒度 run events。
+- 当前 canonical example 是 `review-backed-coding-flow-lite`；旧 v0.3 / 宽 MVP flow fixture 已退出 active path。
+- `LocalRunner` 当前校验 FlowSpec、持久化 running FlowRun / NodeRun records，并写入初始 `flow.started` / `node.ready` events。
+- `MockWorkerBackend`、`OpenCodeWorkerBackend` prototype、本地 artifact store、内存 state store、deterministic review-gate evaluator 已作为框架切片存在。
 
 ## 常用检查
 
@@ -47,4 +45,4 @@ npm test
 npm run build
 ```
 
-注意：当前 `npm run build` 是轻量 build-check，不是完整 TypeScript 编译。
+注意：当前 `npm run build` 是轻量仓库 build-check，还不是完整 TypeScript 编译。

@@ -1,0 +1,216 @@
+schemaVersion: crewbee.flow.v0
+flowId: review-backed-coding-flow-lite
+version: "0.1"
+title: Review-backed Coding Flow Lite
+
+defaults:
+  backend: opencode
+  workspaceMode: shared_workspace
+  maxParallel: 2
+  maxFixAttempts: 1
+
+nodes:
+  - id: plan
+    kind: agent
+    title: Plan task
+    agent:
+      agentId: coding-leader
+      writePolicy: read_only
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: plan-task
+    outputs:
+      - id: PlanArtifact
+        type: PlanArtifact
+        title: Plan
+        mediaType: application/json
+        schemaRef: schema://PlanArtifact
+        required: true
+
+  - id: discover_codebase
+    kind: agent
+    title: Discover codebase
+    dependsOn: [plan]
+    agent:
+      agentId: codebase-explorer
+      writePolicy: read_only
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: discover-codebase
+    inputs:
+      - artifactId: PlanArtifact
+        required: true
+    outputs:
+      - id: DiscoveryArtifact
+        type: DiscoveryArtifact
+        title: Discovery
+        mediaType: application/json
+        schemaRef: schema://DiscoveryArtifact
+        required: true
+
+  - id: risk_check
+    kind: agent
+    title: Risk check
+    dependsOn: [plan]
+    agent:
+      agentId: principal-advisor
+      writePolicy: read_only
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: risk-check
+    inputs:
+      - artifactId: PlanArtifact
+        required: true
+    outputs:
+      - id: RiskCheckArtifact
+        type: RiskCheckArtifact
+        title: Risk check
+        mediaType: application/json
+        schemaRef: schema://RiskCheckArtifact
+        required: true
+
+  - id: join_findings
+    kind: join
+    title: Join findings
+    dependsOn: [discover_codebase, risk_check]
+    join:
+      strategy: all_completed
+    inputs:
+      - artifactId: DiscoveryArtifact
+        required: true
+      - artifactId: RiskCheckArtifact
+        required: true
+
+  - id: implement
+    kind: agent
+    title: Implement change
+    dependsOn: [join_findings]
+    agent:
+      agentId: coding-leader
+      writePolicy: write_allowed
+      requireArtifactManifest: true
+      collectDiff: true
+      prompt:
+        type: template_ref
+        templateId: implement-change
+    inputs:
+      - artifactId: DiscoveryArtifact
+        required: true
+      - artifactId: RiskCheckArtifact
+        required: true
+    outputs:
+      - id: PatchArtifact
+        type: PatchArtifact
+        title: Patch
+        mediaType: application/json
+        schemaRef: schema://PatchArtifact
+        required: true
+
+  - id: verify
+    kind: verification
+    title: Verify change
+    dependsOn: [implement]
+    verification:
+      outputArtifactId: VerificationArtifact
+      commands:
+        - id: git-status
+          command: git status --short
+        - id: typecheck
+          command: pnpm typecheck
+          timeoutSec: 120
+    inputs:
+      - artifactId: PatchArtifact
+        required: true
+    outputs:
+      - id: VerificationArtifact
+        type: VerificationArtifact
+        title: Verification
+        mediaType: application/json
+        schemaRef: schema://VerificationArtifact
+        required: true
+
+  - id: review_gate
+    kind: gate
+    title: Review verdict gate
+    dependsOn: [verify]
+    agent:
+      agentId: reviewer
+      writePolicy: read_only
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: review-verdict
+    gate:
+      kind: review_verdict
+      requiredArtifacts:
+        - PatchArtifact
+        - VerificationArtifact
+      reviewArtifactId: ReviewVerdictArtifact
+      passVerdict: OKAY
+      rejectVerdict: REJECT
+      insufficientMaterialsVerdict: INSUFFICIENT_MATERIALS
+    inputs:
+      - artifactId: PatchArtifact
+        required: true
+      - artifactId: VerificationArtifact
+        required: true
+    outputs:
+      - id: ReviewVerdictArtifact
+        type: ReviewVerdictArtifact
+        title: Review verdict
+        mediaType: application/json
+        schemaRef: schema://ReviewVerdictArtifact
+        required: true
+
+  - id: implement_fix
+    kind: agent
+    title: Implement fix
+    dependsOn: [review_gate]
+    when: "ReviewVerdictArtifact.verdict == 'REJECT'"
+    agent:
+      agentId: coding-leader
+      writePolicy: write_allowed
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: implement-fix
+    inputs:
+      - artifactId: ReviewVerdictArtifact
+        required: true
+    outputs:
+      - id: PatchArtifact
+        type: PatchArtifact
+        title: Patch update
+        mediaType: application/json
+        schemaRef: schema://PatchArtifact
+        required: true
+
+  - id: finalize
+    kind: finalize
+    title: Final report
+    dependsOn: [review_gate]
+    when: "ReviewVerdictArtifact.verdict == 'OKAY'"
+    agent:
+      agentId: coding-leader
+      writePolicy: read_only
+      requireArtifactManifest: true
+      prompt:
+        type: template_ref
+        templateId: final-report
+    inputs:
+      - artifactId: PatchArtifact
+        required: true
+      - artifactId: VerificationArtifact
+        required: true
+      - artifactId: ReviewVerdictArtifact
+        required: true
+    outputs:
+      - id: FinalReportArtifact
+        type: FinalReportArtifact
+        title: Final report
+        mediaType: application/json
+        schemaRef: schema://FinalReportArtifact
+        required: true

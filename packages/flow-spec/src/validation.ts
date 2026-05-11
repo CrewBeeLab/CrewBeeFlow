@@ -8,26 +8,23 @@ export interface FlowSpecValidationResult {
 
 export function validateFlowSpec(spec: FlowSpec): FlowSpecValidationResult {
   const errors: string[] = [];
-  if (spec.schemaVersion !== "crewbee.flow.v1") errors.push("FlowSpec schemaVersion must be crewbee.flow.v1");
+  if (spec.schemaVersion !== "crewbee.flow.v0") errors.push("FlowSpec schemaVersion must be crewbee.flow.v0");
   const nodeIds = new Set<string>();
   const producedArtifacts = new Map<string, Set<string>>();
-  const artifactProducers = new Map<string, string>();
   for (const node of spec.nodes) {
     if (nodeIds.has(node.id)) errors.push(`Duplicate node id: ${node.id}`);
     nodeIds.add(node.id);
-    if (node.kind === "agent" && !node.agent) errors.push(`Agent node ${node.id} must define agent`);
+    if ((node.kind === "agent" || node.kind === "finalize") && !node.agent?.agentId) errors.push(`${node.kind} node ${node.id} must define agent.agentId`);
     if (node.kind === "gate" && !node.gate) errors.push(`Gate node ${node.id} must define gate`);
     if (node.kind === "verification" && !node.verification) errors.push(`Verification node ${node.id} must define verification`);
     const outputIds = new Set<string>();
     for (const output of node.outputs ?? []) {
       if (outputIds.has(output.id)) errors.push(`Node ${node.id} declares duplicate output artifact: ${output.id}`);
-      if (artifactProducers.has(output.id)) errors.push(`Artifact ${output.id} is produced by multiple nodes: ${artifactProducers.get(output.id)}, ${node.id}`);
-      artifactProducers.set(output.id, node.id);
       outputIds.add(output.id);
     }
     producedArtifacts.set(node.id, outputIds);
   }
-  for (const edge of spec.edges) {
+  for (const edge of spec.edges ?? []) {
     if (!nodeIds.has(edge.from)) errors.push(`Edge references missing from node: ${edge.from}`);
     if (!nodeIds.has(edge.to)) errors.push(`Edge references missing to node: ${edge.to}`);
   }
@@ -37,16 +34,8 @@ export function validateFlowSpec(spec: FlowSpec): FlowSpecValidationResult {
     }
     for (const input of node.inputs ?? []) {
       const upstreamNodeIds = getUpstreamNodeIds(spec, node.id);
-      if (input.fromNodeId) {
-        if (!nodeIds.has(input.fromNodeId)) errors.push(`Node ${node.id} input ${input.artifactId} references missing fromNodeId: ${input.fromNodeId}`);
-        if (nodeIds.has(input.fromNodeId) && !upstreamNodeIds.has(input.fromNodeId)) {
-          errors.push(`Node ${node.id} input ${input.artifactId} references non-upstream node: ${input.fromNodeId}`);
-        }
-        if (nodeIds.has(input.fromNodeId) && !producedArtifacts.get(input.fromNodeId)?.has(input.artifactId)) {
-          errors.push(`Node ${node.id} input ${input.artifactId} is not produced by ${input.fromNodeId}`);
-        }
-      } else if (!isArtifactProducedBy(input.artifactId, upstreamNodeIds, producedArtifacts)) {
-        errors.push(`Node ${node.id} input references missing artifact: ${input.artifactId}`);
+      if (!isArtifactProducedBy(input.artifactId, upstreamNodeIds, producedArtifacts)) {
+        errors.push(`Node ${node.id} requires missing artifact: ${input.artifactId}`);
       }
     }
     for (const artifactId of node.gate?.requiredArtifacts ?? []) {

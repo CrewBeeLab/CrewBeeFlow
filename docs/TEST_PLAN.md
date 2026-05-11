@@ -2,7 +2,7 @@
 
 Test layers:
 
-- unit: FlowSpec validation, DAG cycle detection, ready set, policy, artifacts
-- integration: LocalRunner + fake backend, artifact store, sandbox, API
-- E2E: fake OpenCode server and review-backed coding flow
-- contract: every WorkerBackend must satisfy health/createSession/promptAsync/subscribe/listMessages/getDiff/permission/cancel/dispose
+- unit: FlowSpec v0 validation, DAG cycle detection, ready set, artifact requirement checks, ReviewVerdictGate
+- integration: LocalRunner + MockWorkerBackend, artifact store, state store, CLI run/status/inspect/cancel
+- golden runs: OKAY, REJECT→fix, missing verification artifact, two-node parallel wave, worker failure
+- contract: every WorkerBackend v0 must satisfy createSession/prompt or promptAsync/subscribe/listMessages/cancel/dispose

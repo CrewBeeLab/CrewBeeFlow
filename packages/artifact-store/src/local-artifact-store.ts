@@ -20,27 +20,26 @@ export class LocalArtifactStore implements ArtifactStore {
 
   async put(input: PutArtifactInput): Promise<ArtifactRef> {
     const payload = serializeArtifactPayload(input.payload);
-    const sha256 = createHash("sha256").update(payload).digest("hex");
+    const contentHash = createHash("sha256").update(payload).digest("hex");
     const artifactPath = createLocalArtifactPath({ ...input, rootDir: this.rootDir });
     await mkdir(artifactPath.directoryPath, { recursive: true });
     await writeFile(artifactPath.absolutePath, payload);
 
     const ref: ArtifactRef = {
-      id: createArtifactRefId(input),
+      artifactRefId: createArtifactRefId(input),
       artifactId: input.artifactId,
       runId: input.runId,
       nodeId: input.nodeId,
+      type: input.type ?? input.artifactId,
       attempt: input.attempt,
       mediaType: input.mediaType,
       uri: pathToFileURL(artifactPath.absolutePath).toString(),
-      sha256,
-      sizeBytes: payload.byteLength,
+      contentHash,
       createdAt: new Date().toISOString(),
-      ...(input.title === undefined ? {} : { title: input.title }),
-      ...(input.schemaRef === undefined ? {} : { schemaRef: input.schemaRef }),
-      ...(input.metadata === undefined ? {} : { metadata: input.metadata })
+      ...(input.title === undefined ? {} : { summary: input.title }),
+      ...(input.schemaRef === undefined ? {} : { schemaRef: input.schemaRef })
     };
-    this.refs.set(ref.id, ref);
+    this.refs.set(ref.artifactRefId, ref);
     return ref;
   }
 
@@ -57,7 +56,7 @@ export class LocalArtifactStore implements ArtifactStore {
   async delete(ref: ArtifactRef): Promise<void> {
     const artifactPath = fileURLToPath(ref.uri);
     assertPathInsideRoot(this.rootDir, artifactPath);
-    this.refs.delete(ref.id);
+    this.refs.delete(ref.artifactRefId);
     await rm(artifactPath, { force: true });
   }
 }
